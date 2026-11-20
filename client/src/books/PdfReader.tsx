@@ -50,6 +50,8 @@ export default function PdfReader(props: { active: boolean; book: Book }) {
     task.promise.then((d) => {
       if (!live) return
       setDoc(d)
+      // A finished book opens at the start; looking at it again must not mark it unread.
+      if (book.progress && book.progress.finished) saver.knownRead(1)
       setPage(resumeIndex(book.progress, d.numPages))
       if (!book.hasCover) uploadCover(d)
     }, (e) => { if (live) setError(errorText(e)) })

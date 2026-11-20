@@ -161,7 +161,8 @@ export default function EpubReader(props: { active: boolean; book: Book }) {
       : loc.start.percentage || percentFromLocation(null, 0)
     setPercent(pct)
     setChapter(loc.start.href || '')
-    saver.report({ locator: cfi, percent: loc.atEnd ? 1 : pct, finished: loc.atEnd })
+    // A finished book reopens at the start but stays finished.
+    saver.report({ locator: cfi, percent: loc.atEnd ? 1 : pct, finished: loc.atEnd || !!(book.progress && book.progress.finished) })
   }
 
   // Taps, swipes and keys inside the book's iframe do not reach the page: wire them here.

@@ -52,6 +52,8 @@ export default function ComicReader(props: { active: boolean; book: Book }) {
       if (!live) return
       if (n <= 0) { setError('This archive has no readable pages.'); return }
       setCount(n)
+      // A finished book opens at the start; looking at it again must not mark it unread.
+      if (book.progress && book.progress.finished) saver.knownRead(1)
       setPage(resumeIndex(book.progress, n))
     }
     companion.bookPages(book.id).then((r) => start(r.count), (e) => {
