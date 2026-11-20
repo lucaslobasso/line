@@ -321,7 +321,9 @@ html.tv .sheet { max-width: 30rem; max-height: none; height: 100%; border-radius
 .series-title { font-size: var(--fs-xl); font-weight: 600; line-height: 1.2; margin-bottom: var(--s2); }
 .series-meta { color: var(--text-2); font-size: var(--fs-sm); }
 .series-actions { display: flex; flex-wrap: wrap; margin-top: var(--s3); }
-.series-actions .btn { margin: 0 var(--s2) var(--s2) 0; }
+.series-actions .btn { margin: 0 var(--s2) var(--s2) 0; max-width: 100%; }
+/* "Resume Ch.6 - <long chapter name>" must not push past a narrow screen. */
+.series-actions .btn-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .series-desc {
   margin-top: var(--s4); color: var(--text-2); font-size: var(--fs-sm); white-space: pre-line;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
