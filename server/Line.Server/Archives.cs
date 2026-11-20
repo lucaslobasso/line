@@ -70,9 +70,23 @@ public static class ComicArchive
     public static string[] SortPages(IEnumerable<string> names) =>
         names.Where(IsImage).OrderBy(n => n, NaturalComparer.Instance).ToArray();
 
+    /// <summary>
+    /// True when the archive should be read as RAR. Decided by the file's signature, not its extension:
+    /// many .cbr files in the wild are ZIPs (and some .cbz are RARs). Unknown signatures follow the extension.
+    /// </summary>
+    public static bool IsRar(string path, string format)
+    {
+        Span<byte> head = stackalloc byte[4];
+        int n;
+        using (var fs = File.OpenRead(path)) n = fs.Read(head);
+        if (n == 4 && head[0] == 0x50 && head[1] == 0x4B) return false; // "PK"
+        if (n == 4 && head[0] == 0x52 && head[1] == 0x61 && head[2] == 0x72 && head[3] == 0x21) return true; // "Rar!"
+        return format == "cbr";
+    }
+
     public static string[] ListPages(string path, string format)
     {
-        if (format == "cbr")
+        if (IsRar(path, format))
         {
             try
             {
@@ -87,7 +101,7 @@ public static class ComicArchive
 
     public static byte[] ReadPage(string path, string format, string name)
     {
-        if (format == "cbr")
+        if (IsRar(path, format))
         {
             try
             {

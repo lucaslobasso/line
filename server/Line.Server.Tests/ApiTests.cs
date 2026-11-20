@@ -422,4 +422,18 @@ public class ApiTests
         var id = books[0].GetProperty("id").GetString();
         Assert.True((int)(await http.GetAsync($"/api/books/{id}/pages")).StatusCode is 422 or 415);
     }
+
+    [Fact]
+    public async Task CbrThatIsReallyAZipIsReadAsZip()
+    {
+        using var app = new LineApp(seed: root => Fixtures.Cbz(Path.Combine(root, "zipped.cbr"), "p1.png", "p2.png"));
+        var http = app.Ready();
+        var books = await Json(await http.GetAsync("/api/books"));
+        Assert.Equal("cbr", books[0].GetProperty("format").GetString());
+        Assert.Equal(2, books[0].GetProperty("pageCount").GetInt32());
+        Assert.True(books[0].GetProperty("hasCover").GetBoolean());
+        var id = books[0].GetProperty("id").GetString();
+        Assert.Equal(2, (await Json(await http.GetAsync($"/api/books/{id}/pages"))).GetProperty("count").GetInt32());
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync($"/api/books/{id}/pages/1")).StatusCode);
+    }
 }
