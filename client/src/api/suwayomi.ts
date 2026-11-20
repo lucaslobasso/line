@@ -66,6 +66,8 @@ export class SuwayomiApi implements MangaApi {
         } catch (e) {
           body = null
         }
+        // The Line proxy answers 502/503/504 when Suwayomi is down: same as no network (progress gets queued).
+        if (res.status === 502 || res.status === 503 || res.status === 504) throw new GraphQLError('Cannot reach the manga server (' + res.status + ')')
         if (body && body.errors && body.errors.length) throw new GraphQLError(body.errors[0].message)
         if (!res.ok || !body || !body.data) throw new GraphQLError('Suwayomi error ' + res.status)
         return body.data
