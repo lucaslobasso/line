@@ -36,7 +36,7 @@ export function LibraryScreen() {
         </Message>
       )
       : shown.length === 0
-        ? <Message text="Nothing here with these filters." />
+        ? <Message text={view.unreadOnly || view.downloadedOnly || query.trim() ? 'Nothing here with these filters.' : 'No series in this category.'} />
         : (
           <CoverGrid>
             {shown.map((s: Series, i: number) => (
