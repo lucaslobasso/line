@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import source from '../../public/sw.js?raw'
 
 // public/sw.js is plain JS served as-is; load its pure helpers the way a worker would see them.
-const mod: { exports: { classify: (p: string, m: string, same: boolean) => string; parseRange: (h: string, n: number) => { start: number; end: number } | null } } = { exports: {} as never }
+const mod: { exports: { classify: (p: string, m: string, same: boolean, mode?: string) => string; parseRange: (h: string, n: number) => { start: number; end: number } | null } } = { exports: {} as never }
 new Function('module', source)(mod)
 const { classify, parseRange } = mod.exports
 
@@ -21,6 +21,13 @@ describe('service worker routing', () => {
     expect(classify('/api/health', 'GET', true)).toBe('network')
     expect(classify('/assets/app.js', 'GET', false)).toBe('network')
     expect(classify('/suwayomi/api/v1/manga/4/chapter/12/page/3', 'POST', true)).toBe('network')
+  })
+
+  it('loads pages from the network first (a cached index names files a deploy removed)', () => {
+    expect(classify('/', 'GET', true, 'navigate')).toBe('page')
+    expect(classify('/library', 'GET', true, 'navigate')).toBe('page')
+    expect(classify('/api/books/abc/file', 'GET', true, 'navigate')).toBe('offline')
+    expect(classify('/api/health', 'GET', true, 'navigate')).toBe('network')
   })
 
   it('treats the app files as the shell', () => {

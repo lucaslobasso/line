@@ -1,5 +1,7 @@
 // Line service worker (tablet PWA). Plain ES2017, no build step.
-//  - app shell (same-origin static files, navigations): stale-while-revalidate, so the app opens offline
+//  - page loads (navigations): network first, the cached index page when the server cannot be reached.
+//    Never the cached page while online: after a deploy it names hashed files that are gone (blank page).
+//  - app files (same-origin static files): stale-while-revalidate, so the app opens offline
 //  - downloaded pages and files (cache 'line-offline', filled by src/offline/downloads.ts): cache first,
 //    including HTTP Range answers for PDFs and EPUBs
 //  - everything else (the API, Suwayomi, anything not downloaded): the network, untouched
@@ -14,11 +16,15 @@ var OFFLINE_PATHS = [
   /^\/api\/books\/[^/]+\/cover$/,
 ]
 
-/** 'offline' (cache first), 'shell' (stale-while-revalidate) or 'network' (do not intercept). */
-function classify(pathname, method, sameOrigin) {
+/**
+ * 'offline' (cache first), 'page' (network first, cached index offline), 'shell' (stale-while-revalidate)
+ * or 'network' (do not intercept). `mode` is the request mode ('navigate' for page loads).
+ */
+function classify(pathname, method, sameOrigin, mode) {
   if (method !== 'GET' || !sameOrigin) return 'network'
   for (var i = 0; i < OFFLINE_PATHS.length; i++) if (OFFLINE_PATHS[i].test(pathname)) return 'offline'
   if (/^\/(api|suwayomi)\//.test(pathname)) return 'network'
+  if (mode === 'navigate') return 'page'
   return 'shell'
 }
 
@@ -65,13 +71,34 @@ function fromOffline(request) {
   })
 }
 
+/** Page loads: the server's index page; the cached one (the app is a single page) when it cannot be reached. */
+function networkFirst(request) {
+  var key = new Request(self.registration.scope)
+  var cached = function () {
+    return caches.open(SHELL_CACHE).then(function (cache) { return cache.match(key, { ignoreSearch: true }) })
+  }
+  return fetch(request).then(function (res) {
+    if (res && res.ok && res.type === 'basic') {
+      var copy = res.clone()
+      caches.open(SHELL_CACHE).then(function (cache) { return cache.put(key, copy) }).then(undefined, function () {})
+      return res
+    }
+    // A reverse proxy answering 5xx while Line is down: the cached app is more useful than its error page.
+    if (res && res.status >= 500) return cached().then(function (hit) { return hit || res })
+    return res
+  }, function (err) {
+    return cached().then(function (hit) {
+      if (hit) return hit
+      throw err
+    })
+  })
+}
+
 function staleWhileRevalidate(request) {
   return caches.open(SHELL_CACHE).then(function (cache) {
-    // Navigations all get the one cached index page (the app is a single page).
-    var key = request.mode === 'navigate' ? new Request(self.registration.scope) : request
-    return cache.match(key, { ignoreSearch: request.mode === 'navigate' }).then(function (hit) {
+    return cache.match(request).then(function (hit) {
       var network = fetch(request).then(function (res) {
-        if (res && res.ok && res.type === 'basic') cache.put(key, res.clone())
+        if (res && res.ok && res.type === 'basic') cache.put(request, res.clone())
         return res
       })
       if (hit) {
@@ -90,8 +117,9 @@ if (typeof self !== 'undefined' && self.addEventListener && typeof Response !== 
   self.addEventListener('fetch', function (e) {
     var req = e.request
     var url = new URL(req.url)
-    var kind = classify(url.pathname, req.method, url.origin === self.location.origin)
+    var kind = classify(url.pathname, req.method, url.origin === self.location.origin, req.mode)
     if (kind === 'offline') e.respondWith(fromOffline(req).catch(function () { return fetch(req) }))
+    else if (kind === 'page') e.respondWith(networkFirst(req))
     else if (kind === 'shell') e.respondWith(staleWhileRevalidate(req))
   })
 
