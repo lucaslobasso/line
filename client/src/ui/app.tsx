@@ -355,9 +355,10 @@ function Main(props: {
     return true
   }, true)
 
-  // Progress written while offline goes to the server once it is reachable again.
+  // Progress written while offline goes to the server once it is reachable again. Also when the
+  // app started offline-only: the browser coming back online must not wait for a restart.
+  // A replay that still cannot reach the server keeps the queue as it is.
   useEffect(() => {
-    if (props.offlineOnly) return
     const run = () => { replayProgress(manga, companion).then(undefined, () => undefined) }
     run()
     window.addEventListener('online', run)
