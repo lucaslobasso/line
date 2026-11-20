@@ -58,6 +58,8 @@ export function ChapterRow(props: {
   onMenu: () => void
   onDownload: () => void
   downloading?: boolean
+  /** Stored on this device for offline reading. */
+  offline?: boolean
   first?: boolean
   fk?: string
 }) {
@@ -81,7 +83,7 @@ export function ChapterRow(props: {
             {c.isBookmarked ? <span class="bookmark-mark"><Icon name="bookmarkFill" /></span> : null}
             {chapterLabel(c)}
           </div>
-          <div class="item-sub">{joinDot([relativeDate(c.uploadDate), c.scanlator, pageNote(c)])}</div>
+          <div class="item-sub">{joinDot([relativeDate(c.uploadDate), c.scanlator, pageNote(c), props.offline ? 'Offline' : null])}</div>
         </div>
       </div>
       {c.isDownloaded

@@ -59,3 +59,14 @@ No Line endpoints: the client calls `/suwayomi/api/graphql` directly through the
 - `GET /api/import/{jobId}` returns `failure` with message "unknown import job" when Suwayomi has no such restore; `pending` = Suwayomi IDLE.
 - `LINE_BOOKS_DIRS` defaults to `/books` in a container and `./books` otherwise; `LINE_DATA` to `/data` / `./data`.
 - The server binds `127.0.0.1` by default and `0.0.0.0` only in a container; override with `LINE_BIND` or `ASPNETCORE_URLS`.
+
+## Client-side assumptions (offline / PWA)
+- The service worker (`client/public/sw.js`) serves from Cache Storage `line-offline`, ignoring the query string, for `GET` of
+  `/api/books/{id}/file` (with `Range` answered as `206` from the stored whole file), `/api/books/{id}/pages/{n}`,
+  `/api/books/{id}/cover` and `/suwayomi/api/v1/manga/{m}/chapter/{c}/page/{n}`. Everything else goes to the network.
+- Downloads fetch those same URLs without a query (`maxWidth` is a no-op on the server), so the file endpoint must keep answering
+  a plain `GET` with `200` and `Content-Length`.
+- Progress writes (`PUT /api/books/{id}/progress`, Suwayomi `updateChapters`) that fail with a network error are queued on the
+  device and replayed in order; a `4xx` on replay drops that write. The client treats `502/503/504` from the proxy as a network error.
+- `PUT /api/books/{id}/cover` is called once by the PDF reader (page 1 as JPEG, about 360 px wide) when `hasCover` is false.
+- `POST /api/books/upload` is used by the Books tab (one request per file).

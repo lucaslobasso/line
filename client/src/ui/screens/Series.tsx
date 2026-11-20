@@ -3,6 +3,10 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Category, Chapter, Series } from '../../api/types'
+import { downloadChapter, isDownloading, offlineSupported, removeOffline } from '../../offline/downloads'
+import { useOffline } from '../../offline/hooks'
+import { chapterKey, nextUnread } from '../../offline/index-store'
+import { offlineIndex } from '../../offline/sync'
 import { isTizen } from '../../platform'
 import { MODE_LABEL, READER_MODES } from '../../reader/paging'
 import { loadSeriesMode, saveSeriesMode } from '../../store'
@@ -39,6 +43,7 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
   const [expanded, setExpanded] = useState(false)
   const [queued, setQueued] = useState<{ [id: number]: true }>({})
   const pollTimer = useRef(0)
+  useOffline()
 
   const refresh = (details: boolean) => {
     setRefreshing(true)
@@ -121,6 +126,18 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
 
   const open = (c: Chapter) => nav.push({ name: 'reader', seriesId: props.id, chapterId: c.id })
 
+  const offlineDownload = (list: Chapter[]) => {
+    if (!series) return
+    if (!list.length) {
+      toast('Nothing to download')
+      return
+    }
+    toast(list.length === 1 ? 'Downloading for offline' : 'Downloading ' + list.length + ' chapters for offline')
+    // One at a time keeps a tablet's connection and storage calm.
+    list.reduce((p, c) => p.then(() => downloadChapter(manga, series, c).then(undefined, (e) => { toast('Download failed: ' + errorText(e)) })), Promise.resolve())
+      .then(() => toast('Offline download finished'))
+  }
+
   if (error) {
     return (
       <ScreenFrame active={props.active}>
@@ -201,7 +218,8 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
                 key={c.id}
                 chapter={c}
                 fk={'ch-' + c.id}
-                downloading={!!queued[c.id]}
+                downloading={!!queued[c.id] || isDownloading(chapterKey(c.id))}
+                offline={offlineIndex.has(chapterKey(c.id))}
                 onOpen={() => open(c)}
                 onMenu={() => setMenu(c)}
                 onDownload={() => download([c.id])}
@@ -229,6 +247,9 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
               setMenu(null)
             }} />
             : <Row icon="download" label="Download to server" onClick={() => { download([menu.id]); setMenu(null) }} />}
+          {offlineSupported() ? (offlineIndex.has(chapterKey(menu.id))
+            ? <Row icon="trash" danger label="Remove offline copy" onClick={() => { removeOffline(chapterKey(menu.id)).then(undefined, (e) => toast(errorText(e))); setMenu(null) }} />
+            : <Row icon="download" label="Download for offline" sub="Keep the pages on this device" onClick={() => { offlineDownload([menu]); setMenu(null) }} />) : null}
         </Sheet>
       ) : null}
 
@@ -236,6 +257,11 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
         <Sheet title={series.title} onClose={() => setSheet(null)}>
           <Row first icon="download" label="Download unread chapters" sub={unreadNotDownloaded.length + ' chapters'}
             onClick={() => { download(unreadNotDownloaded); setSheet(null) }} />
+          {offlineSupported() ? [5, 10, 25].map((n) => (
+            <Row key={n} icon="download" label={'Download next ' + n + ' unread for offline'}
+              sub={nextUnread(all, offlineIndex, n).length + ' chapters to fetch'}
+              onClick={() => { offlineDownload(nextUnread(all, offlineIndex, n)); setSheet(null) }} />
+          )) : null}
           <Row icon="check" label="Mark all as read" onClick={() => { patch(all.filter((c) => !c.isRead).map((c) => c.id), { isRead: true }); setSheet(null) }} />
           <Row icon="minus" label="Mark all as unread" onClick={() => { patch(all.filter((c) => c.isRead).map((c) => c.id), { isRead: false }); setSheet(null) }} />
           {series.inLibrary ? <Row icon="library" label="Categories" onClick={() => setSheet('categories')} /> : null}

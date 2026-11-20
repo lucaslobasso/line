@@ -10,6 +10,7 @@ import type { ReaderPrefs } from '../../store'
 import { probeServer, useApp, VERSION } from '../app'
 import { Button, Choice, Header, Loader, Row, Sheet, TextField, Toggle, errorText, useAsync } from '../components'
 import { StoresSheet } from './Browse'
+import { OfflineSection } from './Offline'
 
 const PROFILE_COLORS = ['#e9a53f', '#6cc68a', '#5aa9e6', '#e5675a', '#b48ee8', '#e98fc2']
 
@@ -33,10 +34,19 @@ export function SettingsScreen() {
 
   const set = (patch: Partial<ReaderPrefs>) => setPrefs(Object.assign({}, prefs, patch))
 
+  // Without the server the downloads are the point of this screen, so they come first.
+  const offline = (
+    <div>
+      <h3 class="sheet-section">Offline</h3>
+      <OfflineSection />
+    </div>
+  )
+
   return (
     <div class="tab-screen">
       <Header title="More" />
       <div class="page settings" data-vscroll="">
+        {!isTizen && !companionOk ? offline : null}
         <h3 class="sheet-section">Server</h3>
         <p class="hint">
           {server ? 'Connected to ' + server : 'Using the server this page came from'}
@@ -72,6 +82,8 @@ export function SettingsScreen() {
         <h3 class="sheet-section">Library</h3>
         <Row icon="library" label="Categories" onClick={() => setSheet('categories')} />
         <Row icon="extension" label="Extension repos" onClick={() => setSheet('repos')} />
+
+        {!isTizen && companionOk ? offline : null}
 
         <h3 class="sheet-section">Backup</h3>
         <ImportBackup />

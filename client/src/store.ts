@@ -3,6 +3,8 @@
 
 import { parseMode } from './reader/paging'
 import type { ReaderMode } from './reader/paging'
+import { sanitizeEpubPrefs } from './books/epub-prefs'
+import type { EpubPrefs } from './books/epub-prefs'
 
 const PREFIX = 'line.'
 
@@ -84,6 +86,35 @@ export function loadSeriesMode(seriesId: number): ReaderMode | null {
 
 export function saveSeriesMode(seriesId: number, mode: ReaderMode | null): void {
   saveJson('mode.' + seriesId, mode)
+}
+
+// ---- books -------------------------------------------------------------------------------
+
+/** EPUB font size, theme, margins and line height (one setting for every book). */
+export function loadEpubPrefs(): EpubPrefs {
+  return sanitizeEpubPrefs(loadJson<Partial<EpubPrefs>>('epub'))
+}
+
+export function saveEpubPrefs(p: EpubPrefs): void {
+  saveJson('epub', p)
+}
+
+/** PDF page fit: the whole page, or the page width (scroll down). */
+export function loadPdfFit(): 'screen' | 'width' {
+  return loadJson<string>('pdf.fit') === 'width' ? 'width' : 'screen'
+}
+
+export function savePdfFit(fit: 'screen' | 'width'): void {
+  saveJson('pdf.fit', fit)
+}
+
+/** The reading mode chosen for one comic book (CBZ/CBR); null = the reader default. */
+export function loadBookMode(bookId: string): ReaderMode | null {
+  return parseMode(loadJson<string>('bookmode.' + bookId))
+}
+
+export function saveBookMode(bookId: string, mode: ReaderMode): void {
+  saveJson('bookmode.' + bookId, mode)
 }
 
 // ---- browse / library ----------------------------------------------------------------------

@@ -8,6 +8,7 @@ import { CompanionApi } from '../api/companion'
 import { normalizeServer, originBase } from '../api/server'
 import { SuwayomiApi } from '../api/suwayomi'
 import type { MangaApi } from '../api/types'
+import { offlineIndex, replayProgress } from '../offline/sync'
 import { actionFor, exitApp, isTizen, registerRemoteKeys } from '../platform'
 import type { Action } from '../platform'
 import { MangaReader } from '../reader/MangaReader'
@@ -269,7 +270,7 @@ function TabsRoot(props: { active: boolean; tab: Tab; onTab: (t: Tab) => void })
         {t === 'updates' ? <UpdatesScreen key="updates" /> : null}
         {t === 'history' ? <HistoryScreen key="history" active={props.active} /> : null}
         {t === 'browse' ? <BrowseScreen key="browse" /> : null}
-        {t === 'books' ? <BooksScreen key="books" /> : null}
+        {t === 'books' ? <BooksScreen key="books" active={props.active} /> : null}
         {t === 'settings' ? <SettingsScreen key="settings" /> : null}
       </div>
     </ScreenFrame>
@@ -281,12 +282,14 @@ function Main(props: {
   setServer(url: string | null): void
   companionOk: boolean
   booksEnabled: boolean
+  /** No server answered but downloads exist: open on More > Offline. */
+  offlineOnly?: boolean
 }) {
   const manga = useMemo(() => new SuwayomiApi(props.server, isTizen && props.companionOk), [props.server, props.companionOk])
   const [profile, setProfileState] = useState(loadProfile)
   const companion = useMemo(() => new CompanionApi(props.server, profile), [props.server, profile])
   const [prefs, setPrefsState] = useState(loadReaderPrefs)
-  const [stack, setStack] = useState<Entry[]>([{ key: 0, route: { name: 'tabs', tab: 'library' } }])
+  const [stack, setStack] = useState<Entry[]>([{ key: 0, route: { name: 'tabs', tab: props.offlineOnly ? 'settings' : 'library' } }])
   const stackRef = useRef(stack)
   const nextKey = useRef(1)
   const useHistory = !isTizen
@@ -351,6 +354,15 @@ function Main(props: {
     nav.back()
     return true
   }, true)
+
+  // Progress written while offline goes to the server once it is reachable again.
+  useEffect(() => {
+    if (props.offlineOnly) return
+    const run = () => { replayProgress(manga, companion).then(undefined, () => undefined) }
+    run()
+    window.addEventListener('online', run)
+    return () => window.removeEventListener('online', run)
+  }, [manga, companion, props.offlineOnly])
 
   const [toastMsg, setToastMsg] = useState<{ text: string; n: number } | null>(null)
   const toastTimer = useRef(0)
@@ -469,6 +481,11 @@ export function App() {
     setServerState(v != null ? v : originBase(location.protocol))
   }
 
+  // Nothing answers but this device holds downloads: open them instead of the connect screen.
+  const offlineOnly = !!probe && !probe.manga && !probe.companion && offlineIndex.list().length > 0
+  if (offlineOnly) {
+    return <Main key={'offline:' + server} server={server || ''} setServer={setServer} companionOk={false} booksEnabled={false} offlineOnly />
+  }
   if (server == null || (probe && !probe.manga && !probe.companion)) {
     return (
       <Connect

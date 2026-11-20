@@ -6,11 +6,15 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:tizen": "tsc --noEmit && vite build --config vite.tizen.config.ts",
+    "build:tizen": "tsc --noEmit && vite build --config vite.tizen.config.ts && node shells/tizen/assemble.mjs",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "package:tizen": "npm run build:tizen && node shells/tizen/package.mjs",
+    "icons": "node shells/tizen/make-icon.mjs"
   },
   "dependencies": {
+    "epubjs": "^0.3.93",
+    "pdfjs-dist": "^6.5.438",
     "preact": "^10.29.8"
   },
   "devDependencies": {

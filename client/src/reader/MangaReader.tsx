@@ -5,6 +5,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Chapter, Page } from '../api/types'
+import { chapterKey } from '../offline/index-store'
+import { offlineIndex, sendChapterProgress } from '../offline/sync'
 import { pageImageWidth, setScreenSaver } from '../platform'
 import { loadSeriesMode, saveSeriesMode } from '../store'
 import { ScreenFrame, useApp, useKeys } from '../ui/app'
@@ -43,7 +45,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
   const preloaded = useRef<{ [url: string]: HTMLImageElement }>({})
   const imgWidth = useMemo(pageImageWidth, [])
 
-  const saver = useMemo(() => new ProgressSaver((id, p) => manga.updateChapters([id], p)), [manga])
+  const saver = useMemo(() => new ProgressSaver((id, p) => sendChapterProgress(manga, id, p)), [manga])
   useEffect(() => () => saver.flush(), [saver])
 
   useEffect(() => {
@@ -54,7 +56,12 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
   const pagesOf = (chapterId: number): Promise<Page[]> => {
     const c = pageCache.current[chapterId]
     if (c) return c
-    const p = manga.pages(chapterId)
+    const p = manga.pages(chapterId).then(undefined, (e) => {
+      // Offline: a downloaded chapter carries its own page list.
+      const saved = offlineIndex.get(chapterKey(chapterId))
+      if (saved && saved.pages) return saved.pages
+      throw e
+    })
     pageCache.current[chapterId] = p
     p.then(undefined, () => { delete pageCache.current[chapterId] })
     return p
@@ -86,7 +93,15 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
     manga.chapters(props.seriesId).then((list) => {
       setChapters(list)
       openChapter(props.chapterId, 'resume', list)
-    }, (e) => setError(errorText(e)))
+    }, (e) => {
+      // Offline: the downloaded chapters of this series are the chapter list.
+      const saved = offlineIndex.chaptersOf(props.seriesId)
+      if (!saved.length) return setError(errorText(e))
+      const first = offlineIndex.get(chapterKey(props.chapterId))
+      if (first && first.seriesTitle) setSeriesTitle(first.seriesTitle)
+      setChapters(saved)
+      openChapter(props.chapterId, 'resume', saved)
+    })
   }, [manga, props.seriesId, props.chapterId])
 
   const count = loaded ? loaded.pages.length : 0

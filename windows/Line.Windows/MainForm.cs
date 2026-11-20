@@ -1,0 +1,118 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace Line.Windows;
+
+/// <summary>
+/// The window: a WebView2 showing the Line web client served by a Line server elsewhere
+/// (Docker, the NAS). It never starts a server. When the server does not answer, a small page
+/// explains it and offers Retry.
+/// </summary>
+public sealed class MainForm : Form
+{
+    public const string WindowTitle = "Line";
+
+    readonly Settings settings;
+    readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(16, 17, 20) };
+    static readonly HttpClient Probe = new() { Timeout = TimeSpan.FromSeconds(5) };
+
+    public MainForm(Settings settings)
+    {
+        this.settings = settings;
+        Text = WindowTitle;
+        BackColor = Color.FromArgb(16, 17, 20);
+        MinimumSize = new Size(640, 480);
+        using (var s = typeof(MainForm).Assembly.GetManifestResourceStream("line.ico"))
+            if (s is not null) Icon = new Icon(s);
+        RestorePlacement();
+        Controls.Add(web);
+        Load += async (_, _) => await Start();
+    }
+
+    async Task Start()
+    {
+        var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.DataDir, "WebView2"));
+        await web.EnsureCoreWebView2Async(env);
+        var core = web.CoreWebView2;
+        core.Settings.AreDevToolsEnabled = false;
+        core.Settings.IsStatusBarEnabled = false;
+        core.Settings.AreDefaultContextMenusEnabled = false;
+        core.Settings.IsZoomControlEnabled = true;
+        core.WebMessageReceived += OnMessage;
+        core.NewWindowRequested += (_, e) => e.Handled = true;
+        core.DocumentTitleChanged += (_, _) =>
+        {
+            var t = core.DocumentTitle;
+            Text = string.IsNullOrWhiteSpace(t) || t.StartsWith("data:", StringComparison.Ordinal) ? WindowTitle : t;
+        };
+        await Connect();
+    }
+
+    async Task Connect()
+    {
+        var url = settings.ServerUrl;
+        web.CoreWebView2.NavigateToString(Page("Connecting to " + url + " ...", null));
+        string? error = null;
+        try
+        {
+            using var res = await Probe.GetAsync(url + "/api/health");
+            if (!res.IsSuccessStatusCode) error = $"The server answered {(int)res.StatusCode}.";
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        {
+            error = e.Message;
+        }
+        if (error is null) web.CoreWebView2.Navigate(url + "/");
+        else web.CoreWebView2.NavigateToString(Page("Line could not reach its server",
+            $"{error}\n\nServer: {url}\nChange it in {settings.Path} (\"server\"), or start the Line server (Docker) and retry."));
+    }
+
+    void OnMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        string json;
+        try { json = e.WebMessageAsJson; } catch { return; }
+        if (json == "\"retry\"") _ = Connect();
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        SavePlacement();
+        base.OnFormClosing(e);
+    }
+
+    void RestorePlacement()
+    {
+        var p = Placement.Load();
+        var rect = p is null ? Rectangle.Empty : new Rectangle(p.X, p.Y, p.Width, p.Height);
+        if (p is null || rect.Width < 640 || rect.Height < 480 || !Screen.AllScreens.Any(s => s.WorkingArea.IntersectsWith(rect)))
+        {
+            Size = new Size(1280, 800);
+            StartPosition = FormStartPosition.CenterScreen;
+            return;
+        }
+        StartPosition = FormStartPosition.Manual;
+        Bounds = rect;
+        if (p.Maximized) WindowState = FormWindowState.Maximized;
+    }
+
+    void SavePlacement()
+    {
+        var b = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+        new Placement { X = b.X, Y = b.Y, Width = b.Width, Height = b.Height, Maximized = WindowState == FormWindowState.Maximized }.Save();
+    }
+
+    /// <summary>A small page for "connecting" and errors, with a Retry button when something failed.</summary>
+    static string Page(string title, string? detail)
+    {
+        var body = detail is null
+            ? ""
+            : $"<pre>{WebUtility.HtmlEncode(detail)}</pre><button onclick=\"chrome.webview.postMessage('retry')\">Retry</button>";
+        return "<!doctype html><html><head><meta charset=utf-8><title>Line</title><style>"
+            + "body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#101114;color:#f1f1f1;font:15px 'Segoe UI',sans-serif}"
+            + "div{max-width:640px;padding:24px}h1{font-size:22px;margin:0 0 12px}pre{white-space:pre-wrap;color:#aaa;font:13px Consolas,monospace;max-height:50vh;overflow:auto}"
+            + "button{margin-top:12px;padding:8px 20px;border:0;border-radius:18px;background:#f1f1f1;color:#000;font:600 14px 'Segoe UI';cursor:pointer}"
+            + $"</style></head><body><div><h1>{WebUtility.HtmlEncode(title)}</h1>{body}</div></body></html>";
+    }
+}

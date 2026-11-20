@@ -58,3 +58,8 @@
   .reader-top { padding-top: calc(var(--s2) + env(safe-area-inset-top)); }
   .reader-bottom { padding-bottom: calc(var(--s3) + env(safe-area-inset-bottom)); }
 }
+
+/* Book readers (src/books): a full-size layer inside the reader screen. */
+.reader-body { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.epub-host { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
+.reader-busy { position: absolute; right: 0.8rem; top: 0.8rem; pointer-events: none; }
