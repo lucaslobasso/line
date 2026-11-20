@@ -8,7 +8,7 @@ import { CompanionApi } from '../api/companion'
 import { normalizeServer, originBase } from '../api/server'
 import { SuwayomiApi } from '../api/suwayomi'
 import type { MangaApi } from '../api/types'
-import { offlineIndex, replayProgress } from '../offline/sync'
+import { offlineIndex, progressQueue, replayProgress } from '../offline/sync'
 import { actionFor, exitApp, isTizen, registerRemoteKeys } from '../platform'
 import type { Action } from '../platform'
 import { MangaReader } from '../reader/MangaReader'
@@ -357,12 +357,17 @@ function Main(props: {
 
   // Progress written while offline goes to the server once it is reachable again. Also when the
   // app started offline-only: the browser coming back online must not wait for a restart.
-  // A replay that still cannot reach the server keeps the queue as it is.
+  // A replay that still cannot reach the server keeps the queue as it is. Suwayomi or the Line
+  // server can also come back while the browser never went offline: retry now and then.
   useEffect(() => {
     const run = () => { replayProgress(manga, companion).then(undefined, () => undefined) }
     run()
     window.addEventListener('online', run)
-    return () => window.removeEventListener('online', run)
+    const timer = window.setInterval(() => { if (progressQueue.size() && navigator.onLine !== false) run() }, 30000)
+    return () => {
+      window.removeEventListener('online', run)
+      window.clearInterval(timer)
+    }
   }, [manga, companion, props.offlineOnly])
 
   const [toastMsg, setToastMsg] = useState<{ text: string; n: number } | null>(null)
