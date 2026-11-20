@@ -21,6 +21,9 @@ export function SettingsScreen() {
   const [address, setAddress] = useState(server)
   const [status, setStatus] = useState('')
   const [sheet, setSheet] = useState<'repos' | 'profiles' | 'categories' | null>(null)
+  // Profile names for the Profile row (the id alone is a random hex string).
+  const profiles = useAsync(() => (companionOk ? ctx.companion.profiles() : Promise.resolve([] as Profile[])), [ctx.companion, companionOk, sheet])
+  const profileName = (profiles.data || []).filter((p) => p.id === ctx.profile).map((p) => p.name)[0] || ctx.profile
 
   const useServer = () => {
     const url = normalizeServer(address)
@@ -63,7 +66,7 @@ export function SettingsScreen() {
         {status ? <p class="hint">{status}</p> : null}
 
         <h3 class="sheet-section">Profile</h3>
-        <Row icon="user" label="Profile" sub="Book progress is kept per profile" end={ctx.profile}
+        <Row icon="user" label="Profile" sub="Book progress is kept per profile" end={profileName}
           onClick={() => (companionOk ? setSheet('profiles') : toast('Profiles need the Line server'))} />
 
         <h3 class="sheet-section">Reader</h3>
