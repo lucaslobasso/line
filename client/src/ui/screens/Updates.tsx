@@ -15,6 +15,8 @@ export function UpdatesScreen() {
   const [progress, setProgress] = useState<LibraryUpdateProgress | null>(null)
   const [menu, setMenu] = useState<ChapterWithSeries | null>(null)
   const timer = useRef(0)
+  /** An update was just asked for: an idle answer with no jobs means Suwayomi skipped everything. */
+  const requested = useRef(false)
 
   const poll = () => {
     manga.libraryUpdateProgress().then((p) => {
@@ -23,6 +25,8 @@ export function UpdatesScreen() {
       else {
         list.reload()
         if (p.total) toast('Library updated')
+        else if (requested.current) toast('Nothing to update (Suwayomi skips some series, see its library update settings)')
+        requested.current = false
       }
     }, () => setProgress(null))
   }
@@ -35,6 +39,7 @@ export function UpdatesScreen() {
     manga.updateLibrary().then(() => {
       window.clearTimeout(timer.current)
       setProgress({ running: true, finished: 0, total: 0 })
+      requested.current = true
       timer.current = window.setTimeout(poll, 800)
     }, (e) => toast(errorText(e)))
   }
