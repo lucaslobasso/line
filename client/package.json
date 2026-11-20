@@ -10,7 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "package:tizen": "npm run build:tizen && node shells/tizen/package.mjs",
-    "icons": "node shells/tizen/make-icon.mjs"
+    "transit:verify": "node src/ui/transit/verify.mjs"
   },
   "dependencies": {
     "epubjs": "^0.3.93",

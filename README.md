@@ -114,7 +114,7 @@ npm test               # unit tests (Vitest)
 npm run build          # type check and web build into dist/
 npm run build:tizen    # TV build into dist-tizen/app/, with the Chromium 63 compatibility guard
 npm run package:tizen  # build, then sign into dist-tizen/Line.wgt (needs Tizen Studio)
-npm run icons          # regenerate the app, PWA and Tizen icons
+npm run transit:verify # check the vendored transit-ui copy (design system, icons) is unchanged
 ```
 
 Server (.NET 11 SDK, in `server/`): `dotnet test server/Line.slnx`. Windows client: `dotnet build windows/Line.Windows`.
