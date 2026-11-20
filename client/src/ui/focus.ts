@@ -1,6 +1,10 @@
 // Remote-control navigation. Anything with a `data-f` attribute can take focus; pressing an
 // arrow moves to the nearest such element in that direction, judged by position on screen.
-// No per-screen wiring is needed.
+// No per-screen wiring is needed. The shell nav (transit-ui <Nav>, outside every screen) joins in
+// through focus-shell.ts: from a base screen scope (ScreenFrame, `data-f-base`) Left / Down
+// enters the rail / tab bar on the current tab, and Right / Up returns to the content.
+
+import { inReach, isBaseScope, rememberMainFocus, shellMove } from './transit/src/focus-shell'
 
 export type Dir = 'left' | 'right' | 'up' | 'down'
 
@@ -68,14 +72,23 @@ export function popScope(el: HTMLElement): void {
   if (i >= 0) scopes.splice(i, 1)
 }
 
-function focusables(scope: HTMLElement): HTMLElement[] {
-  const all = scope.querySelectorAll('[data-f]')
+/** Laid out: not display:none and not inside a display:none parent (a hidden tab pane). */
+export function isShown(el: HTMLElement): boolean {
+  return el.offsetWidth > 0 || el.offsetHeight > 0
+}
+
+function shownIn(scope: HTMLElement, selector: string): HTMLElement[] {
+  const all = scope.querySelectorAll(selector)
   const out: HTMLElement[] = []
   for (let i = 0; i < all.length; i++) {
     const el = all[i] as HTMLElement
-    if (el.offsetWidth > 0 || el.offsetHeight > 0) out.push(el)
+    if (isShown(el)) out.push(el)
   }
   return out
+}
+
+function focusables(scope: HTMLElement): HTMLElement[] {
+  return shownIn(scope, '[data-f]')
 }
 
 export function focused(): HTMLElement | null {
@@ -83,7 +96,7 @@ export function focused(): HTMLElement | null {
   const a = document.activeElement as HTMLElement | null
   if (!scope || !a || a === document.body) return null
   const holder = a.hasAttribute('data-f') ? a : (a.closest('[data-f]') as HTMLElement | null)
-  return holder && scope.contains(holder) ? holder : null
+  return holder && inReach(holder, scope, isBaseScope(scope)) ? holder : null
 }
 
 /** Scrolls the containers around `el` so it is fully on screen. */
@@ -114,9 +127,10 @@ function reveal(el: HTMLElement): void {
 }
 
 export function focusEl(el: HTMLElement | null): boolean {
-  if (!el) return false
+  if (!el || !isShown(el)) return false
   el.focus()
   reveal(el)
+  rememberMainFocus(el)
   return true
 }
 
@@ -124,8 +138,9 @@ export function focusEl(el: HTMLElement | null): boolean {
 export function focusFirst(): boolean {
   const scope = currentScope()
   if (!scope) return false
-  const preferred = scope.querySelector('[data-f-first]') as HTMLElement | null
-  if (preferred && (preferred.offsetWidth > 0 || preferred.offsetHeight > 0)) return focusEl(preferred)
+  // The first visible one: hidden tab panes keep their own data-f-first.
+  const preferred = shownIn(scope, '[data-f-first]')
+  if (preferred.length) return focusEl(preferred[0])
   const list = focusables(scope)
   return focusEl(list.length ? list[0] : null)
 }
@@ -146,8 +161,6 @@ export function move(dir: Dir): boolean {
   if (!scope) return false
   const from = focused()
   if (!from) return focusFirst()
-  const list = focusables(scope).filter((el) => el !== from)
-  const i = pickNext(from.getBoundingClientRect(), list.map((el) => el.getBoundingClientRect()), dir)
-  if (i < 0) return false
-  return focusEl(list[i])
+  const next = shellMove(from, dir, scope, isBaseScope(scope), pickNext)
+  return next ? focusEl(next) : false
 }
