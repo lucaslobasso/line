@@ -33,7 +33,8 @@ export function HistoryScreen(props: { active: boolean }) {
       <div class="page" data-vscroll="">
         <Loader state={list}>
           {(items) => items.length === 0
-            ? <Message text="Nothing read yet." />
+            ? <Message icon="history" title="Nothing read yet" text="Chapters you read show up here." />
+
             : <GroupedByDay items={items} dateOf={(it) => it.chapter.lastReadAt} render={(it) => (
               <ChapterItem key={it.series.id} item={it} history onOpen={() => resume(it)} onMenu={() => setMenu(it)} />
             )} />}

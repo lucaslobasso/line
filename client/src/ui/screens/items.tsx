@@ -3,7 +3,7 @@
 import { useRef } from 'preact/hooks'
 import type { Chapter, ChapterWithSeries } from '../../api/types'
 import { Button, Cover, chapterLabel, joinDot, relativeDate, timeOfDay, useMenuEvent } from '../components'
-import { Icon } from '../icons'
+import { Icon } from '../transit/src/Icon'
 
 function pageNote(c: Chapter): string {
   if (c.isRead || c.lastPageRead <= 0) return ''
@@ -45,8 +45,8 @@ export function ChapterItem(props: {
       {props.onDownload && !c.isDownloaded
         ? <Button class="btn-icon btn-ghost" icon="download" label="Download" onClick={props.onDownload} />
         : null}
-      {c.isDownloaded ? <span class="item-flag" title="Downloaded"><Icon name="downloaded" /></span> : null}
-      {props.onMenu ? <Button class="btn-icon btn-ghost" icon="more" label="More" onClick={props.onMenu} /> : null}
+      {c.isDownloaded ? <span class="item-flag" title="Downloaded"><Icon name="check-circle" /></span> : null}
+      {props.onMenu ? <Button class="btn-icon btn-ghost" icon="more-vertical" label="More" onClick={props.onMenu} /> : null}
     </div>
   )
 }
@@ -80,14 +80,14 @@ export function ChapterRow(props: {
       >
         <div class="item-text">
           <div class="item-title">
-            {c.isBookmarked ? <span class="bookmark-mark"><Icon name="bookmarkFill" /></span> : null}
+            {c.isBookmarked ? <span class="bookmark-mark"><Icon name="bookmark-filled" /></span> : null}
             {chapterLabel(c)}
           </div>
           <div class="item-sub">{joinDot([relativeDate(c.uploadDate), c.scanlator, pageNote(c), props.offline ? 'Offline' : null])}</div>
         </div>
       </div>
       {c.isDownloaded
-        ? <span class="item-flag" title="Downloaded on the server"><Icon name="downloaded" /></span>
+        ? <span class="item-flag" title="Downloaded on the server"><Icon name="check-circle" /></span>
         : props.downloading
           ? <span class="item-flag is-busy" title="Downloading"><span class="spinner spinner-sm" /></span>
           : <Button class="btn-icon btn-ghost" icon="download" label="Download to server" onClick={props.onDownload} />}

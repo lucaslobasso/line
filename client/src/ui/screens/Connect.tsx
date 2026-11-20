@@ -5,6 +5,7 @@ import { DEFAULT_PORT } from '../../api/server'
 import { isTizen } from '../../platform'
 import { ScreenFrame } from '../app'
 import { Button, TextField } from '../components'
+import markSvg from '../../../public/mark.svg?raw'
 
 export function Connect(props: { initial: string; error?: string; onDone: (url: string) => void; onRetry: () => void }) {
   const [value, setValue] = useState(props.initial)
@@ -13,7 +14,10 @@ export function Connect(props: { initial: string; error?: string; onDone: (url: 
   return (
     <ScreenFrame active class="connect">
       <div class="connect-box" ref={ref}>
-        <h1 class="connect-brand">Line</h1>
+        <h1 class="connect-brand">
+          <span class="connect-mark" aria-hidden="true" dangerouslySetInnerHTML={{ __html: markSvg }} />
+          Line
+        </h1>
         <p>
           {props.error ? props.error + ' ' : ''}
           Where is your Line server? Type the address of the computer or NAS running it, for example
@@ -21,9 +25,10 @@ export function Connect(props: { initial: string; error?: string; onDone: (url: 
         </p>
         <div class="toolbar">
           <TextField value={value} onInput={setValue} onSubmit={() => value.trim() && props.onDone(value)}
-            placeholder={'192.168.1.20:' + DEFAULT_PORT} type="url" first autoFocus={!isTizen} />
+            placeholder={'192.168.1.20:' + DEFAULT_PORT} type="url" icon="server" first autoFocus={!isTizen} />
           <Button primary onClick={() => value.trim() && props.onDone(value)}>Connect</Button>
-          {props.error ? <Button onClick={props.onRetry}>Retry</Button> : null}
+          {props.error ? <Button icon="refresh" onClick={props.onRetry}>Retry</Button> : null}
+
         </div>
       </div>
     </ScreenFrame>

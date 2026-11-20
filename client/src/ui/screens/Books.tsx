@@ -47,7 +47,7 @@ export function BooksScreen(props: { active?: boolean }) {
     return (
       <div class="tab-screen">
         <Header title="Books" />
-        <Message text="Books need the Line server; it did not answer (manga still works through the proxy)." />
+        <Message icon="offline" text="Books need the Line server; it did not answer (manga still works through the proxy)." />
         {offlineIndex.books().length
           ? <Message text="Downloaded books are listed under More > Offline." />
           : null}
@@ -75,13 +75,13 @@ export function BooksScreen(props: { active?: boolean }) {
         <Loader state={books}>
           {(list) => list.length === 0
             ? submitted
-              ? <Message text={'No books match "' + submitted + '".'} />
+              ? <Message icon="search" text={'No books match "' + submitted + '".'} />
               : sort === 'recent'
                 // Recent lists only books with progress on this profile: a new profile starts here empty.
-                ? <Message text="Nothing read yet on this profile.">
+                ? <Message icon="book-open" text="Nothing read yet on this profile.">
                   <Button first onClick={() => setSort('title')}>All books</Button>
                 </Message>
-                : <Message text="No books yet. Upload PDF, EPUB, CBZ or CBR files, or put them in the server's books folder." />
+                : <Message icon="book" title="No books yet" text="Upload PDF, EPUB, CBZ or CBR files, or put them in the server's books folder." />
             : (
               <CoverGrid>
                 {list.map((b) => <BookCard key={b.id + (b.hasCover ? ':c' : '')} book={b} onSelect={() => nav.push({ name: 'book', id: b.id })} onMenu={() => setMenu(b)} />)}
@@ -102,7 +102,8 @@ function BookSheet(props: { book: Book; onClose: () => void }) {
   const stored = offlineIndex.has(key)
   return (
     <Sheet title={b.title} onClose={props.onClose}>
-      <Row first icon="books" label="Open" onClick={() => { props.onClose(); nav.push({ name: 'book', id: b.id }) }} />
+      <Row first icon="book-open" label="Open" onClick={() => { props.onClose(); nav.push({ name: 'book', id: b.id }) }} />
+
       {!offlineSupported() ? <p class="hint">Offline storage needs a secure page (https or localhost).</p> : stored
         ? <Row icon="trash" danger label="Remove offline copy" onClick={() => { props.onClose(); removeOffline(key).then(undefined, (e) => toast(errorText(e))) }} />
         : <Row icon="download" label="Download for offline" sub={b.format === 'cbz' || b.format === 'cbr' ? 'Every page' : 'The whole file'}
@@ -126,18 +127,19 @@ export function BookCard(props: { book: Book; onSelect: () => void; onMenu?: () 
   const busy = isDownloading(bookKey(b.id))
   return (
     <div ref={ref} class="card" data-f="" data-menu={props.onMenu ? '' : undefined} tabIndex={-1} onClick={props.onSelect}>
-      <div class="cover">
+      <div class="card-box card-box-poster">
         {!bad
-          ? <img class="cover-img" src={companion.bookCoverUrl(b.id)} alt="" loading="lazy" onError={() => setBad(true)} />
-          : <div class="cover-fallback">{b.title}</div>}
-        {pct ? <div class="cover-progress"><div style={{ width: pct + '%' }} /></div> : null}
+          ? <img class="card-img" src={companion.bookCoverUrl(b.id)} alt="" loading="lazy" onError={() => setBad(true)} />
+          : <div class="card-fallback no-liga">{b.title}</div>}
+        {pct ? <div class="card-shade" /> : null}
+        {pct ? <div class="progress card-progress"><div class="progress-fill" style={{ width: pct + '%' }} /></div> : null}
+        <div class="card-badges">
+          <span class="badge badge-scrim">{b.format.toUpperCase()}</span>
+          {b.progress && b.progress.finished ? <span class="badge badge-scrim">Read</span> : null}
+          {stored ? <span class="badge badge-dl">Offline</span> : busy ? <span class="badge badge-scrim">Downloading</span> : null}
+        </div>
       </div>
-      <div class="card-badges">
-        <span class="badge badge-format">{b.format.toUpperCase()}</span>
-        {b.progress && b.progress.finished ? <span class="badge badge-lib">Read</span> : null}
-        {stored ? <span class="badge badge-dl">Offline</span> : busy ? <span class="badge badge-lib">Downloading</span> : null}
-      </div>
-      <div class="card-title">{b.title}</div>
+      <div class="card-meta"><div class="card-title clamp-2 no-liga">{b.title}</div></div>
     </div>
   )
 }

@@ -12,7 +12,8 @@ import { MODE_LABEL, READER_MODES } from '../../reader/paging'
 import { loadSeriesMode, saveSeriesMode } from '../../store'
 import { ScreenFrame, useApp } from '../app'
 import {
-  Button, Cover, Header, Message, Row, Sheet, Spinner, Toggle, chapterLabel, errorText, joinDot, useAsync, useReactivated,
+  Button, Chip, Cover, Header, Message, Row, Sheet, Spinner, Toggle, chapterLabel, errorText, joinDot, useAsync, useFirstFocus,
+  useReactivated,
 } from '../components'
 import { ChapterRow } from './items'
 
@@ -44,8 +45,10 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
   const [queued, setQueued] = useState<{ [id: number]: true }>({})
   const pollTimer = useRef(0)
   useOffline()
+  useFirstFocus(!!series && !!chapters, props.active)
 
   const refresh = (details: boolean) => {
+
     setRefreshing(true)
     return manga.refreshSeries(props.id, details, true).then(
       (r) => { setSeries(r.series); setChapters(r.chapters) },
@@ -142,7 +145,7 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
     return (
       <ScreenFrame active={props.active}>
         <Header back title="Series" />
-        <Message text={error} first onRetry={() => { setError(''); refresh(true) }} />
+        <Message error text={error} first onRetry={() => { setError(''); refresh(true) }} />
       </ScreenFrame>
     )
   }
@@ -168,7 +171,7 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
     <ScreenFrame active={props.active}>
       <Header back title={series.title}>
         <Button class="btn-icon btn-ghost" icon="refresh" label="Refresh from source" onClick={() => refresh(true)} disabled={refreshing} />
-        <Button class="btn-icon btn-ghost" icon="more" label="More" onClick={() => setSheet('more')} />
+        <Button class="btn-icon btn-ghost" icon="more-vertical" label="More" onClick={() => setSheet('more')} />
       </Header>
       <div class="page series-page" data-vscroll="">
         <section class="series-hero">
@@ -183,7 +186,7 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
                   {started ? 'Resume ' + chapterLabel(resume).replace(/^Vol\.\S+\s+/, '') : 'Start reading'}
                 </Button>
               ) : null}
-              <Button icon={series.inLibrary ? 'heartFill' : 'heart'} class={series.inLibrary ? 'is-accent' : ''} onClick={toggleLibrary}>
+              <Button icon={series.inLibrary ? 'heart-filled' : 'heart'} class={series.inLibrary ? 'is-accent' : ''} first={!resume} onClick={toggleLibrary}>
                 {series.inLibrary ? 'In library' : 'Add to library'}
               </Button>
             </div>
@@ -195,23 +198,23 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
           </div>
         ) : null}
         {series.genres.length ? (
-          <div class="genres">{series.genres.map((g) => <span class="genre" key={g}>{g}</span>)}</div>
+          <div class="genres">{series.genres.map((g) => <span class="chip chip-outline genre" key={g}>{g}</span>)}</div>
         ) : null}
 
         <div class="chapters-head">
-          <h3>{chapters ? all.length + ' chapters' : 'Chapters'}{refreshing ? <span class="spinner spinner-sm" /> : null}</h3>
+          <h3 class="section-title chapters-title">{chapters ? all.length + ' chapters' : 'Chapters'}{refreshing ? <span class="spinner spinner-sm" /> : null}</h3>
           <div class="chapters-tools">
             {(['all', 'unread', 'bookmarked', 'downloaded'] as ChapterFilter[]).map((f) => (
-              <Button key={f} class="btn-chip btn-sm" current={filter === f} onClick={() => setFilter(f)}>
+              <Chip key={f} current={filter === f} onClick={() => setFilter(f)}>
                 {f.charAt(0).toUpperCase() + f.slice(1)}
-              </Button>
+              </Chip>
             ))}
             <Button class="btn-sm btn-ghost" icon="sort" onClick={() => setNewestFirst(!newestFirst)}>
               {newestFirst ? 'Newest' : 'Oldest'}
             </Button>
           </div>
         </div>
-        {!chapters ? <Spinner /> : shown.length === 0 ? <Message text={all.length ? 'No chapters match.' : 'No chapters.'} /> : (
+        {!chapters ? <Spinner /> : shown.length === 0 ? <Message icon={all.length ? 'filter' : 'page'} text={all.length ? 'No chapters match.' : 'No chapters.'} /> : (
           <div class="list">
             {shown.map((c) => (
               <ChapterRow
@@ -233,9 +236,9 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
         <Sheet title={chapterLabel(menu)} onClose={() => setMenu(null)}>
           <Row first icon="check" label={menu.isRead ? 'Mark as unread' : 'Mark as read'}
             onClick={() => { patch([menu.id], { isRead: !menu.isRead }); setMenu(null) }} />
-          <Row icon={menu.isBookmarked ? 'bookmarkFill' : 'bookmark'} label={menu.isBookmarked ? 'Remove bookmark' : 'Bookmark'}
+          <Row icon={menu.isBookmarked ? 'bookmark-filled' : 'bookmark'} label={menu.isBookmarked ? 'Remove bookmark' : 'Bookmark'}
             onClick={() => { patch([menu.id], { isBookmarked: !menu.isBookmarked }); setMenu(null) }} />
-          <Row icon="checkAll" label="Mark previous as read"
+          <Row icon="check-all" label="Mark previous as read"
             onClick={() => {
               const ids = all.filter((c) => c.sourceOrder < menu.sourceOrder && !c.isRead).map((c) => c.id)
               patch(ids, { isRead: true })
@@ -267,7 +270,8 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
           {series.inLibrary ? <Row icon="library" label="Categories" onClick={() => setSheet('categories')} /> : null}
           <ModeRow seriesId={series.id} />
           {series.url && !isTizen
-            ? <Row icon="web" label="Open on the website" sub={series.url} onClick={() => { window.open(series.url, '_blank'); setSheet(null) }} />
+            ? <Row icon="external-link" label="Open on the website" sub={series.url} subClass="no-liga" onClick={() => { window.open(series.url, '_blank'); setSheet(null) }} />
+
             : null}
         </Sheet>
       ) : null}

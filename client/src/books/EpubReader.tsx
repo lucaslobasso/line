@@ -261,7 +261,7 @@ export default function EpubReader(props: { active: boolean; book: Book }) {
           onClose={() => setMenu(false)}
           onBack={() => { saver.flush(); nav.back() }}
           bottomStart={<Button class="btn-sm" icon="library" first onClick={() => setSheet('toc')}>Contents</Button>}
-          actions={<Button class="btn-sm btn-ghost" icon="gear" onClick={() => setSheet('settings')}>Text</Button>}
+          actions={<Button class="btn-sm btn-ghost" icon="settings" onClick={() => setSheet('settings')}>Text</Button>}
         />
       ) : null}
       {sheet === 'toc' ? (

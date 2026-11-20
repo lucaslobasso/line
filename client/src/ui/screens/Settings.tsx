@@ -52,13 +52,13 @@ export function SettingsScreen() {
         {!isTizen && !companionOk ? offline : null}
         <h3 class="sheet-section">Server</h3>
         <p class="hint">
-          {server ? 'Connected to ' + server : 'Using the server this page came from'}
+          {server ? <span>Connected to <span class="no-liga">{server}</span></span> : 'Using the server this page came from'}
           {' · '}{companionOk ? 'Line server OK' : 'Line server not answering (books off)'}
           {' · '}{version.data ? 'Suwayomi ' + version.data : version.error ? 'Suwayomi unreachable' : '…'}
         </p>
         {!isWindowsApp ? (
           <div class="toolbar">
-            <TextField value={address} onInput={setAddress} onSubmit={useServer} placeholder="192.168.1.20:7337" type="url" first />
+            <TextField value={address} onInput={setAddress} onSubmit={useServer} placeholder="192.168.1.20:7337" type="url" icon="server" first />
             <Button primary onClick={useServer}>Use this server</Button>
             {server && !isTizen ? <Button onClick={() => setServer(null)}>Use this page's server</Button> : null}
           </div>
@@ -92,7 +92,7 @@ export function SettingsScreen() {
         <ImportBackup />
 
         <h3 class="sheet-section">About</h3>
-        <p class="hint">Line {VERSION}</p>
+        <p class="hint tnum">Line {VERSION}</p>
       </div>
       {sheet === 'repos' ? <StoresSheet onClose={() => setSheet(null)} /> : null}
       {sheet === 'profiles' ? <ProfileSheet onClose={() => setSheet(null)} /> : null}
@@ -139,7 +139,8 @@ function ImportBackup() {
       {s ? (
         <div class="import">
           <p class="hint">{s.state}{pct != null ? ' · ' + pct + '%' : ''}{s.message ? ' · ' + s.message : ''}</p>
-          {pct != null ? <div class="progress"><div style={{ width: pct + '%' }} /></div> : null}
+          {pct != null ? <div class="progress"><div class="progress-fill" style={{ width: pct + '%' }} /></div> : null}
+
         </div>
       ) : null}
     </div>

@@ -7,12 +7,17 @@ import type { LibrarySort, LibraryView } from '../../store'
 import { useApp } from '../app'
 import {
   Button, ChipTabs, CoverGrid, Header, Message, Row, SeriesCard, Sheet, Spinner, TextField, Toggle, errorText, useAsync,
+  useFirstFocus, useReactivated,
 } from '../components'
 import { applyView, inCategory, libraryTabs, SORT_LABEL } from '../library-view'
 
-export function LibraryScreen() {
+export function LibraryScreen(props: { active: boolean }) {
   const { manga, nav } = useApp()
   const data = useAsync(() => Promise.all([manga.categories(), manga.library()]), [manga])
+  // The tab stays mounted: back from a series or another tab, refresh unread counts in place.
+  useReactivated(props.active, data.reload)
+  useFirstFocus(!!data.data, props.active)
+
   const [view, setViewState] = useState<LibraryView>(loadLibraryView)
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
@@ -31,12 +36,13 @@ export function LibraryScreen() {
     const shown = applyView(all.filter((s) => inCategory(s, tab)), view, query)
     body = all.length === 0
       ? (
-        <Message text="Your library is empty. Find series in Browse and add them.">
-          <Button primary first onClick={() => nav.tab('browse')}>Browse sources</Button>
+        <Message icon="library" title="Your library is empty" text="Find series in Browse and add them.">
+          <Button primary first icon="browse" onClick={() => nav.tab('browse')}>Browse sources</Button>
         </Message>
       )
       : shown.length === 0
-        ? <Message text={view.unreadOnly || view.downloadedOnly || query.trim() ? 'Nothing here with these filters.' : 'No series in this category.'} />
+        ? <Message icon={view.unreadOnly || view.downloadedOnly || query.trim() ? 'filter' : 'library'}
+          text={view.unreadOnly || view.downloadedOnly || query.trim() ? 'Nothing here with these filters.' : 'No series in this category.'} />
         : (
           <CoverGrid>
             {shown.map((s: Series, i: number) => (
@@ -52,7 +58,8 @@ export function LibraryScreen() {
           </CoverGrid>
         )
   } else if (data.error) {
-    body = <Message text={errorText(data.error)} onRetry={data.reload} first />
+    body = <Message error text={errorText(data.error)} onRetry={data.reload} first />
+
   } else {
     body = <Spinner />
   }

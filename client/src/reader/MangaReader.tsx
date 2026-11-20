@@ -10,7 +10,7 @@ import { offlineIndex, sendChapterProgress } from '../offline/sync'
 import { pageImageWidth, setScreenSaver } from '../platform'
 import { loadSeriesMode, saveSeriesMode } from '../store'
 import { ScreenFrame, useApp, useKeys } from '../ui/app'
-import { Button, Spinner, chapterLabel, errorText } from '../ui/components'
+import { Button, RangeSlider, Spinner, chapterLabel, errorText } from '../ui/components'
 import { focusFirst } from '../ui/focus'
 import {
   MODE_LABEL, NO_ZOOM, READER_MODES, ProgressSaver, adjacentChapters, buildSlots, buildSpreads, clampView, isDouble,
@@ -540,7 +540,7 @@ function ReaderMenu(props: {
   return (
     <div class="reader-menu" onClick={props.onClose}>
       <div class="reader-top" onClick={(e) => e.stopPropagation()}>
-        <Button class="btn-icon btn-ghost" icon="back" label="Back" onClick={props.onBack} />
+        <Button class="btn-icon btn-ghost" icon="chevron-left" label="Back" onClick={props.onBack} />
         <div class="reader-titles">
           <div class="reader-title">{props.title}</div>
           <div class="reader-sub">{props.chapter ? chapterLabel(props.chapter) : ''}</div>
@@ -548,22 +548,15 @@ function ReaderMenu(props: {
         <Button class="btn-sm btn-ghost" icon="layout" first onClick={props.onMode}>{MODE_LABEL[props.mode]}</Button>
       </div>
       <div class="reader-bottom" onClick={(e) => e.stopPropagation()}>
-        <Button class="btn-icon" icon="back" label={rtl ? 'Next chapter' : 'Previous chapter'}
+        <Button class="btn-icon" icon="chevron-left" label={rtl ? 'Next chapter' : 'Previous chapter'}
           disabled={rtl ? !props.hasNext : !props.hasPrev} onClick={rtl ? props.onNextChapter : props.onPrevChapter} />
         <div class="reader-slider">
-          <span>{props.page + 1}</span>
-          <input
-            type="range"
-            min={0}
-            max={Math.max(0, props.count - 1)}
-            value={props.page}
-            tabIndex={-1}
-            dir={rtl ? 'rtl' : 'ltr'}
-            onInput={(e) => props.onSeek(Number((e.currentTarget as HTMLInputElement).value))}
-          />
-          <span>{props.count}</span>
+          <span class="reader-slider-label tnum">{rtl ? props.count : props.page + 1}</span>
+          <RangeSlider label="Page" fk="reader-slider" value={props.page} max={props.count - 1} rtl={rtl} onSeek={props.onSeek} />
+          <span class="reader-slider-label tnum">{rtl ? props.page + 1 : props.count}</span>
         </div>
-        <Button class="btn-icon" icon="next" label={rtl ? 'Previous chapter' : 'Next chapter'}
+        <Button class="btn-icon" icon="chevron-right" label={rtl ? 'Previous chapter' : 'Next chapter'}
+
           disabled={rtl ? !props.hasPrev : !props.hasNext} onClick={rtl ? props.onPrevChapter : props.onNextChapter} />
       </div>
     </div>

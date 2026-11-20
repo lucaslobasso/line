@@ -4,14 +4,18 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import type { ChapterWithSeries, LibraryUpdateProgress } from '../../api/types'
 import { useApp } from '../app'
-import { Button, Header, Loader, Message, Row, Sheet, chapterLabel, errorText, relativeDate, useAsync } from '../components'
+import {
+  Button, Header, Loader, Message, Row, Sheet, chapterLabel, errorText, relativeDate, useAsync, useReactivated,
+} from '../components'
 import { ChapterItem } from './items'
 
 const PAGE = 120
 
-export function UpdatesScreen() {
+export function UpdatesScreen(props: { active: boolean }) {
   const { manga, nav, toast } = useApp()
   const list = useAsync(() => manga.updates(PAGE), [manga])
+  // The tab stays mounted: coming back to it (or from the reader), show the new read state.
+  useReactivated(props.active, list.reload)
   const [progress, setProgress] = useState<LibraryUpdateProgress | null>(null)
   const [menu, setMenu] = useState<ChapterWithSeries | null>(null)
   const timer = useRef(0)
@@ -57,12 +61,13 @@ export function UpdatesScreen() {
         </Button>
       </Header>
       {running && progress!.total ? (
-        <div class="progress"><div style={{ width: (100 * progress!.finished) / progress!.total + '%' }} /></div>
+        <div class="progress page-progress"><div class="progress-fill" style={{ width: (100 * progress!.finished) / progress!.total + '%' }} /></div>
       ) : null}
       <div class="page" data-vscroll="">
         <Loader state={list}>
           {(items) => items.length === 0
-            ? <Message text="No updates yet. Add series to your library, then update it." />
+            ? <Message icon="updates" title="No updates yet" text="Add series to your library, then update it." />
+
             : <GroupedByDay items={items} dateOf={(it) => it.chapter.fetchedAt || it.chapter.uploadDate} render={(it) => (
               <ChapterItem
                 key={it.chapter.id}

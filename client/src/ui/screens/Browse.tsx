@@ -55,7 +55,7 @@ function SourcesTab(props: { langs: string[] }) {
         {(list) => {
           const shown = list.filter((s) => langMatches(s.lang, props.langs))
           if (!list.length) {
-            return <Message text="No sources yet. Install an extension in the Extensions tab." />
+            return <Message icon="extension" title="No sources yet" text="Install an extension in the Extensions tab." />
           }
           const byLang: { [l: string]: Source[] } = {}
           shown.forEach((s) => { (byLang[s.lang] = byLang[s.lang] || []).push(s) })
@@ -147,8 +147,8 @@ function ExtensionsTab(props: { langs: string[] }) {
           const available = shown.filter((e) => !e.isInstalled)
           if (!all.length) {
             return (
-              <Message text="No extensions. Add an extension repo first.">
-                <Button primary first onClick={() => setStores(true)}>Add repo</Button>
+              <Message icon="extension" title="No extensions" text="Add an extension repo first.">
+                <Button primary first icon="plus" onClick={() => setStores(true)}>Add repo</Button>
               </Message>
             )
           }
@@ -196,13 +196,14 @@ export function StoresSheet(props: { onClose: () => void }) {
                 first={i === 0}
                 label={s.name + (s.badge ? ' (' + s.badge + ')' : '')}
                 sub={s.indexUrl}
+                subClass="no-liga"
                 end="Remove"
                 danger
                 onClick={() => manga.removeExtensionStore(s.indexUrl).then(stores.reload, (e) => toast(errorText(e)))}
               />
             ))}
             {!list.some((s) => /keiyoushi/i.test(s.indexUrl))
-              ? <Row label="Add Keiyoushi" sub={KEIYOUSHI} icon="plus" onClick={() => add(KEIYOUSHI)} />
+              ? <Row label="Add Keiyoushi" sub={KEIYOUSHI} subClass="no-liga" icon="plus" onClick={() => add(KEIYOUSHI)} />
               : null}
           </div>
         )}
@@ -229,7 +230,8 @@ function LanguageSheet(props: { picked: string[]; onChange: (l: string[]) => voi
         {(langs) => (
           <div>
             {langs.filter((l) => l !== 'all').map((l) => (
-              <Row key={l} label={langName(l)} sub={l} end={<Toggle on={props.picked.indexOf(l) >= 0} />} onClick={() => toggle(l)} />
+              <Row key={l} label={langName(l)} sub={l} subClass="no-liga" end={<Toggle on={props.picked.indexOf(l) >= 0} />} onClick={() => toggle(l)} />
+
             ))}
           </div>
         )}
