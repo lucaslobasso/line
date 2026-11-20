@@ -1,0 +1,69 @@
+{
+  "data": {
+    "fetchSourceManga": {
+      "hasNextPage": true,
+      "mangas": [
+        {
+          "id": 1,
+          "title": "Innocent☆Angel ~Yotsuba Masumi's Otoko no Ko Collection~",
+          "thumbnailUrl": "/api/v1/manga/1/thumbnail",
+          "inLibrary": false,
+          "initialized": false,
+          "sourceId": "2499283573021220255",
+          "url": "/manga/3f86abb6-2c14-4c58-a13f-f859055d022e",
+          "status": "UNKNOWN",
+          "author": null,
+          "artist": null,
+          "genre": [],
+          "description": null,
+          "unreadCount": 0
+        },
+        {
+          "id": 2,
+          "title": "Yotsuba&! - Yanda&! (Doujinshi)",
+          "thumbnailUrl": "/api/v1/manga/2/thumbnail",
+          "inLibrary": false,
+          "initialized": false,
+          "sourceId": "2499283573021220255",
+          "url": "/manga/313682fc-c512-4a1c-8c66-33ad0121c505",
+          "status": "UNKNOWN",
+          "author": null,
+          "artist": null,
+          "genre": [],
+          "description": null,
+          "unreadCount": 0
+        },
+        {
+          "id": 3,
+          "title": "The Irregular at Magic High School - Yotsuba Succession Arc 「Movie Promotion」",
+          "thumbnailUrl": "/api/v1/manga/3/thumbnail",
+          "inLibrary": false,
+          "initialized": false,
+          "sourceId": "2499283573021220255",
+          "url": "/manga/5b356a49-627a-498f-9b67-78eae9d8c3d9",
+          "status": "UNKNOWN",
+          "author": null,
+          "artist": null,
+          "genre": [],
+          "description": null,
+          "unreadCount": 0
+        },
+        {
+          "id": 4,
+          "title": "Yotsuba&!",
+          "thumbnailUrl": "/api/v1/manga/4/thumbnail",
+          "inLibrary": false,
+          "initialized": false,
+          "sourceId": "2499283573021220255",
+          "url": "/manga/58be6aa6-06cb-4ca5-bd20-f1392ce451fb",
+          "status": "UNKNOWN",
+          "author": null,
+          "artist": null,
+          "genre": [],
+          "description": null,
+          "unreadCount": 0
+        }
+      ]
+    }
+  }
+}

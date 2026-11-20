@@ -1,0 +1,21 @@
+{
+  "data": {
+    "sources": {
+      "nodes": [
+        {
+          "id": "2499283573021220255",
+          "name": "MangaDex",
+          "lang": "en",
+          "displayName": "MangaDex (EN)",
+          "supportsLatest": true,
+          "isConfigurable": true,
+          "iconUrl": "/api/v1/extension/icon/eu.kanade.tachiyomi.extension.all.mangadex",
+          "contentWarning": "MIXED",
+          "extension": {
+            "pkgName": "eu.kanade.tachiyomi.extension.all.mangadex"
+          }
+        }
+      ]
+    }
+  }
+}

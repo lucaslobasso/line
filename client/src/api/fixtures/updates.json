@@ -1,0 +1,36 @@
+{
+  "data": {
+    "chapters": {
+      "nodes": [
+        {
+          "id": 137,
+          "name": "Vol.16 Ch.114 - Yotsuba & The Teacher",
+          "chapterNumber": 114,
+          "isRead": false,
+          "lastPageRead": 0,
+          "fetchedAt": "1795158085",
+          "uploadDate": "1741482872000",
+          "manga": {
+            "id": 4,
+            "title": "Yotsuba&!",
+            "thumbnailUrl": "/api/v1/manga/4/thumbnail"
+          }
+        },
+        {
+          "id": 136,
+          "name": "Vol.16 Ch.113 - Yotsuba and Hobbies",
+          "chapterNumber": 113,
+          "isRead": false,
+          "lastPageRead": 0,
+          "fetchedAt": "1795158085",
+          "uploadDate": "1722490421000",
+          "manga": {
+            "id": 4,
+            "title": "Yotsuba&!",
+            "thumbnailUrl": "/api/v1/manga/4/thumbnail"
+          }
+        }
+      ]
+    }
+  }
+}

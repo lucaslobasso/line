@@ -1,0 +1,41 @@
+{
+  "data": {
+    "extensions": {
+      "nodes": [
+        {
+          "pkgName": "eu.kanade.tachiyomi.extension.all.mangadex",
+          "name": "MangaDex",
+          "lang": "all",
+          "versionName": "1.6.4",
+          "iconUrl": "/api/v1/extension/icon/eu.kanade.tachiyomi.extension.all.mangadex",
+          "isInstalled": true,
+          "hasUpdate": false,
+          "isObsolete": false,
+          "contentWarning": "MIXED",
+          "storeIndexUrl": "https://github.com/keiyoushi/extensions/raw/repo/index.pb"
+        },
+        {
+          "pkgName": "eu.kanade.tachiyomi.extension.en.asurascans",
+          "name": "Asura Scans",
+          "lang": "en",
+          "versionName": "1.6.72",
+          "iconUrl": "/api/v1/extension/icon/eu.kanade.tachiyomi.extension.en.asurascans",
+          "isInstalled": false,
+          "hasUpdate": false,
+          "isObsolete": false,
+          "contentWarning": "SAFE",
+          "storeIndexUrl": "https://github.com/keiyoushi/extensions/raw/repo/index.pb"
+        }
+      ]
+    },
+    "extensionStores": {
+      "nodes": [
+        {
+          "name": "Keiyoushi",
+          "indexUrl": "https://github.com/keiyoushi/extensions/raw/repo/index.pb",
+          "badgeLabel": "KEI"
+        }
+      ]
+    }
+  }
+}

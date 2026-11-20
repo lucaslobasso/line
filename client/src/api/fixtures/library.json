@@ -1,0 +1,42 @@
+{
+  "data": {
+    "mangas": {
+      "nodes": [
+        {
+          "id": 4,
+          "title": "Yotsuba&!",
+          "thumbnailUrl": "/api/v1/manga/4/thumbnail",
+          "inLibrary": true,
+          "initialized": true,
+          "sourceId": "2499283573021220255",
+          "status": "ON_HIATUS",
+          "unreadCount": 137,
+          "downloadCount": 0,
+          "bookmarkCount": 0,
+          "inLibraryAt": "1795158192",
+          "genre": [
+            "Award Winning",
+            "Comedy",
+            "Philosophical",
+            "Slice of Life",
+            "Shounen",
+            "Japanese"
+          ],
+          "categories": {
+            "nodes": []
+          },
+          "lastReadChapter": {
+            "id": 1,
+            "lastReadAt": "1795158197"
+          },
+          "latestUploadedChapter": {
+            "uploadDate": "1793947373000"
+          },
+          "source": {
+            "displayName": "MangaDex (EN)"
+          }
+        }
+      ]
+    }
+  }
+}
