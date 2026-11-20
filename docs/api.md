@@ -1,0 +1,49 @@
+# Shelf API contract (companion server, port 7337)
+
+The client talks ONLY to the Shelf server (one origin). The server serves the built web client at `/`,
+its own API at `/api/*`, and proxies Suwayomi at `/suwayomi/*`.
+
+All JSON is camelCase. Errors: `{ "error": "message" }` with a 4xx/5xx status.
+Profiles: the client sends `X-Shelf-Profile: <profileId>` on book progress calls (default profile `"default"`).
+
+## Health / config
+- `GET /api/health` → `{ ok: true, version, suwayomi: { reachable: bool, version?: string } }`
+- `GET /api/config` → `{ suwayomiProxy: "/suwayomi", booksEnabled: bool }`
+
+## Profiles
+- `GET /api/profiles` → `Profile[]` where `Profile = { id, name, color }`
+- `POST /api/profiles` body `{ name, color }` → `Profile`
+- `DELETE /api/profiles/{id}`
+
+## Books (PDF / EPUB / CBZ / CBR from SHELF_BOOKS_DIRS, default `/books`)
+`Book = { id, title, format: "pdf"|"epub"|"cbz"|"cbr", folder, sizeBytes, addedAt, pageCount: number|null, hasCover: bool,
+          progress: BookProgress|null }`
+`BookProgress = { locator: string, percent: number /*0..1*/, updatedAt, finished: bool }`
+  - locator meaning per format: pdf/cbz/cbr = page index as string ("0"-based); epub = CFI string.
+- `GET /api/books?q=&folder=&sort=title|added|recent` → `Book[]` (progress for the profile in the header)
+- `GET /api/books/folders` → `string[]` (relative folder paths, for shelves)
+- `GET /api/books/{id}` → `Book`
+- `GET /api/books/{id}/file` → raw file, supports HTTP Range (pdf.js range requests, epub.js)
+- `GET /api/books/{id}/pages` (cbz/cbr only) → `{ count, pages: [{ index, name, width?: number, height?: number }] }`
+- `GET /api/books/{id}/pages/{n}?maxWidth=` → image bytes (natural sort of archive entries; optional downscale may be a no-op v1)
+- `GET /api/books/{id}/cover` → image (404 if none). CBZ/CBR: first image. EPUB: OPF cover. PDF: whatever the client uploaded.
+- `PUT /api/books/{id}/cover` body = image bytes (client-rendered PDF page 1, JPEG/PNG/WebP) → 204
+- `PUT /api/books/{id}/progress` body `{ locator, percent, finished }` → `BookProgress`
+- `POST /api/books/upload?folder=` multipart `file` → `Book` (saves into the first books dir / folder)
+- `POST /api/books/rescan` → `{ count }`
+
+## Suwayomi proxy
+- `ANY /suwayomi/{**path}` → `${SUWAYOMI_URL}/{path}` (GraphQL at `/suwayomi/api/graphql`, images at
+  `/suwayomi/api/v1/...`). Forwards method, body, query, Range, content-type; streams response.
+  Optional `SUWAYOMI_USER`/`SUWAYOMI_PASS` → basic auth added server-side.
+- `GET /api/img?u=<suwayomi-relative-path>&w=<maxWidth>` → page/thumbnail image, optionally downscaled for TV
+  (v1 may just pass through).
+
+## Komikku / Tachiyomi backup import
+- `POST /api/import/tachibk` multipart `file` (.tachibk / .proto.gz) → `{ jobId }` — forwards to Suwayomi's
+  `restoreBackup` GraphQL mutation (multipart upload per GraphQL multipart spec).
+- `GET /api/import/{jobId}` → `{ state: "pending"|"running"|"success"|"failure", progress?: number, message?: string }`
+  (reads Suwayomi `restoreStatus`).
+
+## Manga (via Suwayomi GraphQL, client-side adapter `client/src/api/suwayomi.ts`)
+No Shelf endpoints: the client calls `/suwayomi/api/graphql` directly through the proxy.
