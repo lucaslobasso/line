@@ -22,4 +22,5 @@ extension APKs); ebooks (PDF/EPUB/CBZ/CBR) are served by the Shelf companion. Si
 ## Commands
 - client: `npm ci && npm test && npm run build` (`npm run build:tizen` for the TV bundle)
 - server: `dotnet test server/Shelf.slnx`; AOT publish `dotnet publish server/Shelf.Server -c Release -r win-x64`
-- Docker can't run on the dev PC (SVM off in BIOS); validate compose with `docker compose config` only.
+- Dev/E2E runs in Docker (`docker build -f docker/Dockerfile .`), Suwayomi as a container on 127.0.0.1:4567.
+  Local listeners bind 127.0.0.1 only (the server defaults to loopback outside a container; `SHELF_BIND` overrides).

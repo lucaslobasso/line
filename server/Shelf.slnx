@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Shelf.Server.Tests/Shelf.Server.Tests.csproj" />
+  <Project Path="Shelf.Server/Shelf.Server.csproj" />
+</Solution>

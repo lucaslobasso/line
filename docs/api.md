@@ -47,3 +47,15 @@ Profiles: the client sends `X-Shelf-Profile: <profileId>` on book progress calls
 
 ## Manga (via Suwayomi GraphQL, client-side adapter `client/src/api/suwayomi.ts`)
 No Shelf endpoints: the client calls `/suwayomi/api/graphql` directly through the proxy.
+
+## Server implementation notes (as built)
+- Profile `default` always exists and cannot be deleted (400). Progress writes for any other profile id are accepted as-is.
+- `GET /api/books?folder=` matches the folder and its subfolders; `sort=recent` lists only books with progress for the profile; `q` matches title or folder.
+- `/pages` entries omit `width`/`height` (not computed). `/pages/{n}` ignores `maxWidth`; `/api/img` ignores `w` (no AOT-safe resizer bundled).
+- CBR pages use SharpCompress; an unreadable archive answers 422 `{ error }` (same for a corrupt CBZ).
+- `POST /api/books/upload`: 400 for a bad folder/name/extension (only pdf, epub, cbz, cbr), 409 when the file already exists; the folder is created.
+- `PUT /api/books/{id}/cover`: body must be JPEG/PNG/WebP/GIF/AVIF/BMP by magic bytes (400 otherwise), 10 MB max.
+- `/suwayomi/*` answers 502 `{ error }` when Suwayomi is unreachable; WebSocket (GraphQL subscriptions) is not proxied.
+- `GET /api/import/{jobId}` returns `failure` with message "unknown import job" when Suwayomi has no such restore; `pending` = Suwayomi IDLE.
+- `SHELF_BOOKS_DIRS` defaults to `/books` in a container and `./books` otherwise; `SHELF_DATA` to `/data` / `./data`.
+- The server binds `127.0.0.1` by default and `0.0.0.0` only in a container; override with `SHELF_BIND` or `ASPNETCORE_URLS`.
