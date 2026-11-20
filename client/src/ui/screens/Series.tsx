@@ -1,0 +1,292 @@
+// Series detail: cover, description, genres, library + categories, and the chapter list with
+// read state, bookmarks, "mark previous as read" and downloads to the server.
+
+import { useEffect, useRef, useState } from 'preact/hooks'
+import type { Category, Chapter, Series } from '../../api/types'
+import { isTizen } from '../../platform'
+import { MODE_LABEL, READER_MODES } from '../../reader/paging'
+import { loadSeriesMode, saveSeriesMode } from '../../store'
+import { ScreenFrame, useApp } from '../app'
+import {
+  Button, Cover, Header, Message, Row, Sheet, Spinner, Toggle, chapterLabel, errorText, joinDot, useAsync, useReactivated,
+} from '../components'
+import { ChapterRow } from './items'
+
+type ChapterFilter = 'all' | 'unread' | 'bookmarked' | 'downloaded'
+
+const STATUS_LABEL: { [k: string]: string } = {
+  ongoing: 'Ongoing', completed: 'Completed', licensed: 'Licensed', finished: 'Publishing finished',
+  cancelled: 'Cancelled', hiatus: 'On hiatus', unknown: '',
+}
+
+/** The chapter to continue with: the oldest unread one, or the first. */
+export function continueChapter(chapters: Chapter[]): Chapter | null {
+  const asc = chapters.slice().sort((a, b) => a.sourceOrder - b.sourceOrder)
+  const unread = asc.filter((c) => !c.isRead)
+  return unread[0] || asc[0] || null
+}
+
+export function SeriesScreen(props: { active: boolean; id: number }) {
+  const { manga, nav, toast } = useApp()
+  const [series, setSeries] = useState<Series | null>(null)
+  const [chapters, setChapters] = useState<Chapter[] | null>(null)
+  const [error, setError] = useState('')
+  const [refreshing, setRefreshing] = useState(false)
+  const [newestFirst, setNewestFirst] = useState(true)
+  const [filter, setFilter] = useState<ChapterFilter>('all')
+  const [menu, setMenu] = useState<Chapter | null>(null)
+  const [sheet, setSheet] = useState<'categories' | 'more' | null>(null)
+  const [expanded, setExpanded] = useState(false)
+  const [queued, setQueued] = useState<{ [id: number]: true }>({})
+  const pollTimer = useRef(0)
+
+  const refresh = (details: boolean) => {
+    setRefreshing(true)
+    return manga.refreshSeries(props.id, details, true).then(
+      (r) => { setSeries(r.series); setChapters(r.chapters) },
+      (e) => { toast(errorText(e)); setChapters((c) => c || []) },
+    ).then(() => setRefreshing(false))
+  }
+
+  const reloadChapters = () => manga.chapters(props.id).then(setChapters, () => undefined)
+
+  useEffect(() => {
+    let live = true
+    manga.series(props.id).then((s) => {
+      if (!live) return
+      setSeries(s)
+      if (!s.initialized) return refresh(true)
+      return manga.chapters(props.id).then((c) => {
+        if (!live) return
+        if (c.length) setChapters(c)
+        else return refresh(false)
+      })
+    }).then(undefined, (e) => { if (live) setError(errorText(e)) })
+    return () => { live = false; window.clearTimeout(pollTimer.current) }
+  }, [manga, props.id])
+
+  // Back from the reader: read state moved on.
+  useReactivated(props.active, () => {
+    reloadChapters()
+    manga.series(props.id).then(setSeries, () => undefined)
+  })
+
+  // While chapters download on the server, watch the queue and refresh when it drains.
+  const poll = () => {
+    manga.downloadQueue().then((q) => {
+      const mine: { [id: number]: true } = {}
+      q.filter((d) => d.seriesId === props.id && d.state !== 'finished' && d.state !== 'error')
+        .forEach((d) => { mine[d.chapterId] = true })
+      setQueued(mine)
+      reloadChapters()
+      if (Object.keys(mine).length) pollTimer.current = window.setTimeout(poll, 2500)
+    }, () => undefined)
+  }
+
+  const download = (ids: number[]) => {
+    if (!ids.length) {
+      toast('Nothing to download')
+      return
+    }
+    manga.download(ids).then(() => {
+      toast(ids.length === 1 ? 'Downloading to the server' : ids.length + ' chapters queued')
+      const q = Object.assign({}, queued)
+      ids.forEach((id) => { q[id] = true })
+      setQueued(q)
+      window.clearTimeout(pollTimer.current)
+      pollTimer.current = window.setTimeout(poll, 1500)
+    }, (e) => toast(errorText(e)))
+  }
+
+  const patch = (ids: number[], p: { isRead?: boolean; isBookmarked?: boolean }) => {
+    // Optimistic: flip locally, then confirm with the server's state.
+    setChapters((cs) => cs && cs.map((c) => (ids.indexOf(c.id) >= 0 ? Object.assign({}, c, p) : c)))
+    manga.updateChapters(ids, p).then(() => {
+      reloadChapters()
+      manga.series(props.id).then(setSeries, () => undefined)
+    }, (e) => { toast(errorText(e)); reloadChapters() })
+  }
+
+  const toggleLibrary = () => {
+    if (!series) return
+    const add = !series.inLibrary
+    manga.setInLibrary(series.id, add).then(() => {
+      setSeries(Object.assign({}, series, { inLibrary: add }))
+      toast(add ? 'Added to library' : 'Removed from library')
+      if (add) {
+        manga.categories().then((cats) => { if (cats.some((c) => !c.isDefault)) setSheet('categories') }, () => undefined)
+      }
+    }, (e) => toast(errorText(e)))
+  }
+
+  const open = (c: Chapter) => nav.push({ name: 'reader', seriesId: props.id, chapterId: c.id })
+
+  if (error) {
+    return (
+      <ScreenFrame active={props.active}>
+        <Header back title="Series" />
+        <Message text={error} first onRetry={() => { setError(''); refresh(true) }} />
+      </ScreenFrame>
+    )
+  }
+  if (!series) {
+    return (
+      <ScreenFrame active={props.active}>
+        <Header back title="" />
+        <Spinner />
+      </ScreenFrame>
+    )
+  }
+
+  const all = chapters || []
+  const resume = continueChapter(all)
+  const started = all.some((c) => c.isRead || c.lastPageRead > 0)
+  const shown = all
+    .filter((c) => filter === 'all' || (filter === 'unread' && !c.isRead) || (filter === 'bookmarked' && c.isBookmarked) ||
+      (filter === 'downloaded' && c.isDownloaded))
+    .sort((a, b) => (newestFirst ? b.sourceOrder - a.sourceOrder : a.sourceOrder - b.sourceOrder))
+  const unreadNotDownloaded = all.filter((c) => !c.isRead && !c.isDownloaded).map((c) => c.id)
+
+  return (
+    <ScreenFrame active={props.active}>
+      <Header back title={series.title}>
+        <Button class="btn-icon btn-ghost" icon="refresh" label="Refresh from source" onClick={() => refresh(true)} disabled={refreshing} />
+        <Button class="btn-icon btn-ghost" icon="more" label="More" onClick={() => setSheet('more')} />
+      </Header>
+      <div class="page series-page" data-vscroll="">
+        <section class="series-hero">
+          <div class="series-cover"><Cover path={series.coverPath} title={series.title} width={480} /></div>
+          <div class="series-info">
+            <h2 class="series-title">{series.title}</h2>
+            <div class="series-meta">{joinDot([series.author, series.artist !== series.author ? series.artist : null])}</div>
+            <div class="series-meta">{joinDot([STATUS_LABEL[series.status], series.sourceName])}</div>
+            <div class="series-actions">
+              {resume ? (
+                <Button primary first icon="play" onClick={() => open(resume)}>
+                  {started ? 'Resume ' + chapterLabel(resume).replace(/^Vol\.\S+\s+/, '') : 'Start reading'}
+                </Button>
+              ) : null}
+              <Button icon={series.inLibrary ? 'heartFill' : 'heart'} class={series.inLibrary ? 'is-accent' : ''} onClick={toggleLibrary}>
+                {series.inLibrary ? 'In library' : 'Add to library'}
+              </Button>
+            </div>
+          </div>
+        </section>
+        {series.description ? (
+          <div class={'series-desc' + (expanded ? ' is-open' : '')} data-f="" tabIndex={-1} onClick={() => setExpanded(!expanded)}>
+            {series.description}
+          </div>
+        ) : null}
+        {series.genres.length ? (
+          <div class="genres">{series.genres.map((g) => <span class="genre" key={g}>{g}</span>)}</div>
+        ) : null}
+
+        <div class="chapters-head">
+          <h3>{chapters ? all.length + ' chapters' : 'Chapters'}{refreshing ? <span class="spinner spinner-sm" /> : null}</h3>
+          <div class="chapters-tools">
+            {(['all', 'unread', 'bookmarked', 'downloaded'] as ChapterFilter[]).map((f) => (
+              <Button key={f} class="btn-chip btn-sm" current={filter === f} onClick={() => setFilter(f)}>
+                {f.charAt(0).toUpperCase() + f.slice(1)}
+              </Button>
+            ))}
+            <Button class="btn-sm btn-ghost" icon="sort" onClick={() => setNewestFirst(!newestFirst)}>
+              {newestFirst ? 'Newest' : 'Oldest'}
+            </Button>
+          </div>
+        </div>
+        {!chapters ? <Spinner /> : shown.length === 0 ? <Message text={all.length ? 'No chapters match.' : 'No chapters.'} /> : (
+          <div class="list">
+            {shown.map((c) => (
+              <ChapterRow
+                key={c.id}
+                chapter={c}
+                fk={'ch-' + c.id}
+                downloading={!!queued[c.id]}
+                onOpen={() => open(c)}
+                onMenu={() => setMenu(c)}
+                onDownload={() => download([c.id])}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {menu ? (
+        <Sheet title={chapterLabel(menu)} onClose={() => setMenu(null)}>
+          <Row first icon="check" label={menu.isRead ? 'Mark as unread' : 'Mark as read'}
+            onClick={() => { patch([menu.id], { isRead: !menu.isRead }); setMenu(null) }} />
+          <Row icon={menu.isBookmarked ? 'bookmarkFill' : 'bookmark'} label={menu.isBookmarked ? 'Remove bookmark' : 'Bookmark'}
+            onClick={() => { patch([menu.id], { isBookmarked: !menu.isBookmarked }); setMenu(null) }} />
+          <Row icon="checkAll" label="Mark previous as read"
+            onClick={() => {
+              const ids = all.filter((c) => c.sourceOrder < menu.sourceOrder && !c.isRead).map((c) => c.id)
+              patch(ids, { isRead: true })
+              setMenu(null)
+            }} />
+          {menu.isDownloaded
+            ? <Row icon="trash" danger label="Delete download" onClick={() => {
+              manga.deleteDownloads([menu.id]).then(reloadChapters, (e) => toast(errorText(e)))
+              setMenu(null)
+            }} />
+            : <Row icon="download" label="Download to server" onClick={() => { download([menu.id]); setMenu(null) }} />}
+        </Sheet>
+      ) : null}
+
+      {sheet === 'more' ? (
+        <Sheet title={series.title} onClose={() => setSheet(null)}>
+          <Row first icon="download" label="Download unread chapters" sub={unreadNotDownloaded.length + ' chapters'}
+            onClick={() => { download(unreadNotDownloaded); setSheet(null) }} />
+          <Row icon="check" label="Mark all as read" onClick={() => { patch(all.filter((c) => !c.isRead).map((c) => c.id), { isRead: true }); setSheet(null) }} />
+          <Row icon="minus" label="Mark all as unread" onClick={() => { patch(all.filter((c) => c.isRead).map((c) => c.id), { isRead: false }); setSheet(null) }} />
+          {series.inLibrary ? <Row icon="library" label="Categories" onClick={() => setSheet('categories')} /> : null}
+          <ModeRow seriesId={series.id} />
+          {series.url && !isTizen
+            ? <Row icon="web" label="Open on the website" sub={series.url} onClick={() => { window.open(series.url, '_blank'); setSheet(null) }} />
+            : null}
+        </Sheet>
+      ) : null}
+
+      {sheet === 'categories' ? (
+        <CategorySheet series={series} onDone={(ids) => { setSeries(Object.assign({}, series, { categoryIds: ids })); setSheet(null) }}
+          onClose={() => setSheet(null)} />
+      ) : null}
+    </ScreenFrame>
+  )
+}
+
+/** The reading mode of this series (cycles; "Default" follows Settings). */
+function ModeRow(props: { seriesId: number }) {
+  const { prefs } = useApp()
+  const [mode, setMode] = useState(() => loadSeriesMode(props.seriesId))
+  const order = [null].concat(READER_MODES as never[]) as (typeof mode)[]
+  return (
+    <Row icon="layout" label="Reading mode"
+      end={<span class="choice">{mode ? MODE_LABEL[mode] : 'Default (' + MODE_LABEL[prefs.defaultMode] + ')'}</span>}
+      onClick={() => {
+        const next = order[(order.indexOf(mode) + 1) % order.length]
+        saveSeriesMode(props.seriesId, next)
+        setMode(next)
+      }} />
+  )
+}
+
+function CategorySheet(props: { series: Series; onDone: (ids: number[]) => void; onClose: () => void }) {
+  const { manga, toast } = useApp()
+  const cats = useAsync(() => manga.categories(), [manga])
+  const [picked, setPicked] = useState<number[]>(props.series.categoryIds)
+  const toggle = (c: Category) => setPicked(picked.indexOf(c.id) >= 0 ? picked.filter((x) => x !== c.id) : picked.concat([c.id]))
+  const save = () => manga.setCategories(props.series.id, picked).then(() => props.onDone(picked), (e) => toast(errorText(e)))
+  return (
+    <Sheet title="Categories" onClose={props.onClose}>
+      {cats.data ? (
+        <div>
+          {cats.data.filter((c) => !c.isDefault).map((c, i) => (
+            <Row key={c.id} first={i === 0} label={c.name} end={<Toggle on={picked.indexOf(c.id) >= 0} />} onClick={() => toggle(c)} />
+          ))}
+          {!cats.data.some((c) => !c.isDefault) ? <p class="hint">No categories yet. Create them in Settings.</p> : null}
+          <div class="toolbar"><Button primary onClick={save}>Save</Button></div>
+        </div>
+      ) : <Spinner />}
+    </Sheet>
+  )
+}

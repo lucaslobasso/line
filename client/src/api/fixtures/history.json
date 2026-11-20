@@ -1,0 +1,28 @@
+{
+  "data": {
+    "chapters": {
+      "nodes": [
+        {
+          "id": 1,
+          "name": "Vol.1 Ch.1 - Yotsuba & Moving",
+          "lastReadAt": "1795158197",
+          "lastPageRead": 0,
+          "manga": {
+            "id": 4,
+            "title": "Yotsuba&!"
+          }
+        },
+        {
+          "id": 3,
+          "name": "Vol.1 Ch.2 - Yotsuba & Manners",
+          "lastReadAt": "1795158197",
+          "lastPageRead": 0,
+          "manga": {
+            "id": 4,
+            "title": "Yotsuba&!"
+          }
+        }
+      ]
+    }
+  }
+}

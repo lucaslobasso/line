@@ -1,0 +1,94 @@
+{
+  "data": {
+    "fetchMangaAndChapters": {
+      "manga": {
+        "id": 4,
+        "title": "Yotsuba&!",
+        "thumbnailUrl": "/api/v1/manga/4/thumbnail",
+        "inLibrary": false,
+        "initialized": true,
+        "sourceId": "2499283573021220255",
+        "status": "ON_HIATUS",
+        "author": "Azuma Kiyohiko",
+        "artist": "Azuma Kiyohiko",
+        "genre": [
+          "Award Winning",
+          "Comedy",
+          "Philosophical",
+          "Slice of Life",
+          "Shounen",
+          "Japanese"
+        ],
+        "description": "Yotsuba is a strange little girl with a big personality! Even in the most trivial, unremarkable encounters, Yotsuba's curiosity and enthusiasm quickly turns the everyday into the extraordinary!",
+        "unreadCount": 137,
+        "realUrl": "https://mangadex.org/title/58be6aa6-06cb-4ca5-bd20-f1392ce451fb/yotsuba",
+        "source": {
+          "id": "2499283573021220255",
+          "displayName": "MangaDex (EN)"
+        }
+      },
+      "chapters": [
+        {
+          "id": 1,
+          "name": "Vol.1 Ch.1 - Yotsuba & Moving",
+          "chapterNumber": 1,
+          "scanlator": "Momotato",
+          "uploadDate": "1517855038000",
+          "isRead": false,
+          "isBookmarked": false,
+          "isDownloaded": false,
+          "lastPageRead": 0,
+          "pageCount": -1,
+          "sourceOrder": 1,
+          "lastReadAt": "0",
+          "mangaId": 4
+        },
+        {
+          "id": 2,
+          "name": "Vol.1 Ch.1 - Yotsuba & Moving",
+          "chapterNumber": 1,
+          "scanlator": "James Burner Scanlations",
+          "uploadDate": "1788986780000",
+          "isRead": false,
+          "isBookmarked": false,
+          "isDownloaded": false,
+          "lastPageRead": 0,
+          "pageCount": -1,
+          "sourceOrder": 2,
+          "lastReadAt": "0",
+          "mangaId": 4
+        },
+        {
+          "id": 3,
+          "name": "Vol.1 Ch.2 - Yotsuba & Manners",
+          "chapterNumber": 2,
+          "scanlator": "James Burner Scanlations",
+          "uploadDate": "1791334747000",
+          "isRead": false,
+          "isBookmarked": false,
+          "isDownloaded": false,
+          "lastPageRead": 0,
+          "pageCount": -1,
+          "sourceOrder": 3,
+          "lastReadAt": "0",
+          "mangaId": 4
+        },
+        {
+          "id": 4,
+          "name": "Vol.1 Ch.2 - Yotsuba & Manners",
+          "chapterNumber": 2,
+          "scanlator": "Momotato",
+          "uploadDate": "1517855048000",
+          "isRead": false,
+          "isBookmarked": false,
+          "isDownloaded": false,
+          "lastPageRead": 0,
+          "pageCount": -1,
+          "sourceOrder": 4,
+          "lastReadAt": "0",
+          "mangaId": 4
+        }
+      ]
+    }
+  }
+}

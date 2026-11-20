@@ -1,0 +1,60 @@
+/* Manga reader. Black backdrop; only transform and opacity animate. Chromium 63 safe. */
+
+.reader { background: #000; }
+.reader .stage, .reader .strip { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+
+.stage { overflow: hidden; touch-action: none; }
+.stage.fit-width { overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+
+.spread {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  transform-origin: 0 0; will-change: transform;
+}
+.spread.is-rtl { flex-direction: row-reverse; }
+.page-img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.spread.is-double .page-img { max-width: 50%; }
+.spread.is-double:not(.is-rtl) .page-img:first-child, .spread.is-double.is-rtl .page-img:last-child { object-position: right center; }
+.fit-width .spread { height: auto; min-height: 100%; align-items: flex-start; }
+.fit-width .page-img { width: 100%; max-height: none; }
+.fit-width .spread.is-double .page-img { width: 50%; }
+
+.strip { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.strip-page { max-width: 56rem; margin: 0 auto; background: #000; }
+.strip-page img { display: block; width: 100%; }
+
+.transition { width: 100%; min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 2rem; }
+.strip .transition { min-height: 60vh; }
+.transition-box { max-width: 30rem; text-align: center; color: var(--text); }
+.transition-label { color: var(--muted); font-size: var(--fs-sm); margin-top: var(--s4); }
+.transition-name { font-size: var(--fs-lg); font-weight: 600; }
+.transition-box .btn { margin-top: var(--s5); }
+
+.reader-msg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-2); }
+.reader-msg .btn { margin: var(--s2); }
+.reader .spinner-wrap { position: absolute; left: 0; top: 40%; width: 100%; }
+
+.reader-pageno {
+  position: absolute; left: 50%; bottom: 0.6rem; transform: translateX(-50%);
+  padding: 0.15rem 0.7rem; border-radius: var(--r-pill); background: rgba(0, 0, 0, 0.6);
+  color: var(--text-2); font-size: var(--fs-xs); pointer-events: none;
+}
+
+.reader-menu { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 10; }
+.reader-top, .reader-bottom {
+  position: absolute; left: 0; right: 0; display: flex; align-items: center;
+  background: rgba(var(--bg-rgb), 0.94); padding: var(--s2) var(--pad);
+  animation: fade-in 0.15s ease-out;
+}
+.reader-top { top: 0; }
+.reader-bottom { bottom: 0; padding-bottom: var(--s3); }
+.reader-titles { flex: 1 1 auto; min-width: 0; margin: 0 var(--s3); }
+.reader-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reader-sub { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reader-slider { flex: 1 1 auto; display: flex; align-items: center; margin: 0 var(--s3); color: var(--text-2); font-size: var(--fs-sm); }
+.reader-slider input { flex: 1 1 auto; margin: 0 var(--s3); accent-color: var(--accent); }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+@supports (padding: env(safe-area-inset-top)) {
+  .reader-top { padding-top: calc(var(--s2) + env(safe-area-inset-top)); }
+  .reader-bottom { padding-bottom: calc(var(--s3) + env(safe-area-inset-bottom)); }
+}
