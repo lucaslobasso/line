@@ -1,4 +1,4 @@
-// Where the Shelf server is. In a browser and the Windows app the page is served by the
+// Where the Line server is. In a browser and the Windows app the page is served by the
 // server itself, so the base URL is the page's origin; the Tizen app runs from file:// and
 // needs an address typed in Settings (stored, see store.ts).
 

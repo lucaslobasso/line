@@ -1,4 +1,4 @@
-// Typed client for the Shelf server's own API (docs/api.md): health, profiles, books, imports.
+// Typed client for the Line server's own API (docs/api.md): health, profiles, books, imports.
 // The ebook readers (PDF / EPUB / CBZ) build on bookFileUrl / bookPageUrl / putProgress.
 
 import { joinUrl } from './server'
@@ -8,7 +8,7 @@ import type {
 
 export const DEFAULT_PROFILE = 'default'
 
-export class ShelfApiError extends Error {
+export class LineApiError extends Error {
   constructor(message: string, public readonly status: number) {
     super(message)
   }
@@ -24,8 +24,8 @@ export function bookQuery(opts: { q?: string; folder?: string; sort?: BookSort }
 
 export class CompanionApi {
   /**
-   * @param base Shelf server base URL ('' = same origin).
-   * @param profileId Sent as X-Shelf-Profile on book calls.
+   * @param base Line server base URL ('' = same origin).
+   * @param profileId Sent as X-Line-Profile on book calls.
    */
   constructor(public readonly base: string, public profileId: string = DEFAULT_PROFILE) {}
 
@@ -35,7 +35,7 @@ export class CompanionApi {
 
   private request<T>(method: string, path: string, body?: BodyInit | object, withProfile?: boolean): Promise<T> {
     const headers: { [k: string]: string } = { Accept: 'application/json' }
-    if (withProfile) headers['X-Shelf-Profile'] = this.profileId
+    if (withProfile) headers['X-Line-Profile'] = this.profileId
     let payload: BodyInit | undefined
     if (body instanceof FormData || body instanceof Blob || body instanceof ArrayBuffer) {
       payload = body as BodyInit
@@ -55,12 +55,12 @@ export class CompanionApi {
           }
           if (!res.ok) {
             const err = json ? (json as { error?: string }).error : undefined
-            throw new ShelfApiError(err || 'Shelf server error ' + res.status, res.status)
+            throw new LineApiError(err || 'Line server error ' + res.status, res.status)
           }
           return json as T
         })
       },
-      () => { throw new ShelfApiError('Cannot reach the Shelf server', 0) },
+      () => { throw new LineApiError('Cannot reach the Line server', 0) },
     )
   }
 

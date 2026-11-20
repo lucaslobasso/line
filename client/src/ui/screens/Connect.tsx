@@ -1,4 +1,4 @@
-// First run on a TV, or when the server does not answer: ask where the Shelf server is.
+// First run on a TV, or when the server does not answer: ask where the Line server is.
 
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { DEFAULT_PORT } from '../../api/server'

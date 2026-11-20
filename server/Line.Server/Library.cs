@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Shelf.Server;
+namespace Line.Server;
 
 public static class BookFormats
 {
@@ -87,14 +87,14 @@ public static class SafePath
 /// <summary>Scans the books dirs into the store, keeps covers, watches the dirs for changes.</summary>
 public sealed class Library : IDisposable
 {
-    private readonly ShelfOptions _opts;
+    private readonly LineOptions _opts;
     private readonly Store _store;
     private readonly SemaphoreSlim _scanLock = new(1, 1);
     private readonly List<FileSystemWatcher> _watchers = [];
     private readonly Timer _debounce;
     private readonly ConcurrentDictionary<string, (long Mtime, string[] Pages)> _pages = new();
 
-    public Library(ShelfOptions opts, Store store)
+    public Library(LineOptions opts, Store store)
     {
         _opts = opts;
         _store = store;

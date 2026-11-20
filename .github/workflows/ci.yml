@@ -46,13 +46,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build image
-        run: docker build -f docker/Dockerfile -t shelf:ci .
+        run: docker build -f docker/Dockerfile -t line:ci .
       - name: Smoke test
         run: |
-          docker run -d --name shelf -p 7337:7337 shelf:ci
+          docker run -d --name line -p 7337:7337 line:ci
           for i in $(seq 1 60); do curl -sf localhost:7337/api/health && break; sleep 2; done
           echo
-          docker logs shelf
+          docker logs line
           # No Suwayomi next to the container in this smoke test, so suwayomi.reachable is false.
           curl -sf localhost:7337/api/config | grep -q suwayomiProxy || { echo "config missing"; exit 1; }
           curl -sf localhost:7337/ | grep -qi '<div id="app"' || { echo "web client not served"; exit 1; }
@@ -63,5 +63,5 @@ jobs:
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           tag=latest
           case "$GITHUB_REF" in refs/tags/v*) tag="${GITHUB_REF#refs/tags/v}";; esac
-          docker tag shelf:ci ghcr.io/lucaslobasso/shelf:$tag
-          docker push ghcr.io/lucaslobasso/shelf:$tag
+          docker tag line:ci ghcr.io/lucaslobasso/line:$tag
+          docker push ghcr.io/lucaslobasso/line:$tag

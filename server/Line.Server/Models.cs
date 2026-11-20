@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Shelf.Server;
+namespace Line.Server;
 
 public sealed record ErrorResponse(string Error);
 public sealed record SuwayomiHealth(bool Reachable, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Version);
@@ -44,7 +44,7 @@ public sealed record ImportStatus(string State,
 [JsonSerializable(typeof(RescanResponse))]
 [JsonSerializable(typeof(ImportStarted))]
 [JsonSerializable(typeof(ImportStatus))]
-internal sealed partial class ShelfJson : JsonSerializerContext;
+internal sealed partial class LineJson : JsonSerializerContext;
 
 public static class Iso
 {

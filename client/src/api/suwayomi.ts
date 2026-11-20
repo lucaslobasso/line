@@ -1,4 +1,4 @@
-// MangaApi over Suwayomi-Server's GraphQL API, reached through the Shelf server's proxy
+// MangaApi over Suwayomi-Server's GraphQL API, reached through the Line server's proxy
 // (`/suwayomi/api/graphql`, docs/api.md). Queries are written against the v2.x schema;
 // suwayomi-map.ts does the translation.
 
@@ -44,7 +44,7 @@ type Vars = { [k: string]: any }
 
 export class SuwayomiApi implements MangaApi {
   /**
-   * @param base Shelf server base URL ('' = same origin).
+   * @param base Line server base URL ('' = same origin).
    * @param tvImages Route images through `/api/img` so the server can downscale them (TV).
    */
   constructor(public readonly base: string, private readonly tvImages = false) {}

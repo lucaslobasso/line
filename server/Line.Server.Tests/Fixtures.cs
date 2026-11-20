@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace Shelf.Server.Tests;
+namespace Line.Server.Tests;
 
 public static class Fixtures
 {
@@ -69,18 +69,18 @@ public static class Fixtures
     }
 }
 
-public sealed class ShelfApp : WebApplicationFactory<Program>
+public sealed class LineApp : WebApplicationFactory<Program>
 {
-    public string DataDir { get; } = Directory.CreateTempSubdirectory("shelf-data-").FullName;
-    public string BooksDir { get; } = Directory.CreateTempSubdirectory("shelf-books-").FullName;
-    public string WebDir { get; } = Directory.CreateTempSubdirectory("shelf-web-").FullName;
+    public string DataDir { get; } = Directory.CreateTempSubdirectory("line-data-").FullName;
+    public string BooksDir { get; } = Directory.CreateTempSubdirectory("line-books-").FullName;
+    public string WebDir { get; } = Directory.CreateTempSubdirectory("line-web-").FullName;
     public FakeHttp Upstream { get; } = new();
     private readonly Dictionary<string, string?> _settings;
 
-    public ShelfApp(Dictionary<string, string?>? settings = null, Action<string>? seed = null)
+    public LineApp(Dictionary<string, string?>? settings = null, Action<string>? seed = null)
     {
         _settings = settings ?? [];
-        File.WriteAllText(Path.Combine(WebDir, "index.html"), "<html>shelf-index</html>");
+        File.WriteAllText(Path.Combine(WebDir, "index.html"), "<html>line-index</html>");
         seed?.Invoke(BooksDir);
     }
 
@@ -94,15 +94,15 @@ public sealed class ShelfApp : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseSetting("SHELF_DATA", DataDir);
-        builder.UseSetting("SHELF_BOOKS_DIRS", BooksDir);
-        builder.UseSetting("SHELF_WEB_ROOT", WebDir);
+        builder.UseSetting("LINE_DATA", DataDir);
+        builder.UseSetting("LINE_BOOKS_DIRS", BooksDir);
+        builder.UseSetting("LINE_WEB_ROOT", WebDir);
         builder.UseSetting("SUWAYOMI_URL", "http://suwa.test:4567/");
         foreach (var (k, v) in _settings) builder.UseSetting(k, v);
         builder.ConfigureServices(s =>
         {
             s.RemoveAll<Suwayomi>();
-            s.AddSingleton(sp => new Suwayomi(sp.GetRequiredService<ShelfOptions>(), Upstream));
+            s.AddSingleton(sp => new Suwayomi(sp.GetRequiredService<LineOptions>(), Upstream));
         });
     }
 

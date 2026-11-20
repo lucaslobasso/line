@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
-    <RootNamespace>Shelf.Server.Tests</RootNamespace>
+    <RootNamespace>Line.Server.Tests</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
@@ -13,7 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Shelf.Server\Shelf.Server.csproj" />
+    <ProjectReference Include="..\Line.Server\Line.Server.csproj" />
   </ItemGroup>
 
   <ItemGroup>

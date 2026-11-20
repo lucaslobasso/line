@@ -1,10 +1,10 @@
-# Shelf API contract (companion server, port 7337)
+# Line API contract (companion server, port 7337)
 
-The client talks ONLY to the Shelf server (one origin). The server serves the built web client at `/`,
+The client talks ONLY to the Line server (one origin). The server serves the built web client at `/`,
 its own API at `/api/*`, and proxies Suwayomi at `/suwayomi/*`.
 
 All JSON is camelCase. Errors: `{ "error": "message" }` with a 4xx/5xx status.
-Profiles: the client sends `X-Shelf-Profile: <profileId>` on book progress calls (default profile `"default"`).
+Profiles: the client sends `X-Line-Profile: <profileId>` on book progress calls (default profile `"default"`).
 
 ## Health / config
 - `GET /api/health` → `{ ok: true, version, suwayomi: { reachable: bool, version?: string } }`
@@ -15,7 +15,7 @@ Profiles: the client sends `X-Shelf-Profile: <profileId>` on book progress calls
 - `POST /api/profiles` body `{ name, color }` → `Profile`
 - `DELETE /api/profiles/{id}`
 
-## Books (PDF / EPUB / CBZ / CBR from SHELF_BOOKS_DIRS, default `/books`)
+## Books (PDF / EPUB / CBZ / CBR from LINE_BOOKS_DIRS, default `/books`)
 `Book = { id, title, format: "pdf"|"epub"|"cbz"|"cbr", folder, sizeBytes, addedAt, pageCount: number|null, hasCover: bool,
           progress: BookProgress|null }`
 `BookProgress = { locator: string, percent: number /*0..1*/, updatedAt, finished: bool }`
@@ -46,7 +46,7 @@ Profiles: the client sends `X-Shelf-Profile: <profileId>` on book progress calls
   (reads Suwayomi `restoreStatus`).
 
 ## Manga (via Suwayomi GraphQL, client-side adapter `client/src/api/suwayomi.ts`)
-No Shelf endpoints: the client calls `/suwayomi/api/graphql` directly through the proxy.
+No Line endpoints: the client calls `/suwayomi/api/graphql` directly through the proxy.
 
 ## Server implementation notes (as built)
 - Profile `default` always exists and cannot be deleted (400). Progress writes for any other profile id are accepted as-is.
@@ -57,5 +57,5 @@ No Shelf endpoints: the client calls `/suwayomi/api/graphql` directly through th
 - `PUT /api/books/{id}/cover`: body must be JPEG/PNG/WebP/GIF/AVIF/BMP by magic bytes (400 otherwise), 10 MB max.
 - `/suwayomi/*` answers 502 `{ error }` when Suwayomi is unreachable; WebSocket (GraphQL subscriptions) is not proxied.
 - `GET /api/import/{jobId}` returns `failure` with message "unknown import job" when Suwayomi has no such restore; `pending` = Suwayomi IDLE.
-- `SHELF_BOOKS_DIRS` defaults to `/books` in a container and `./books` otherwise; `SHELF_DATA` to `/data` / `./data`.
-- The server binds `127.0.0.1` by default and `0.0.0.0` only in a container; override with `SHELF_BIND` or `ASPNETCORE_URLS`.
+- `LINE_BOOKS_DIRS` defaults to `/books` in a container and `./books` otherwise; `LINE_DATA` to `/data` / `./data`.
+- The server binds `127.0.0.1` by default and `0.0.0.0` only in a container; override with `LINE_BIND` or `ASPNETCORE_URLS`.

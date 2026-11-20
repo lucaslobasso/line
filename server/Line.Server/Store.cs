@@ -1,6 +1,6 @@
 using Microsoft.Data.Sqlite;
 
-namespace Shelf.Server;
+namespace Line.Server;
 
 /// <summary>A scanned book as stored. Path is absolute; everything else is what the API shows.</summary>
 public sealed record BookRow(string Id, string Path, string Title, string Format, string Folder, long SizeBytes,
@@ -17,7 +17,7 @@ public sealed class Store
         Directory.CreateDirectory(dataDir);
         _connectionString = new SqliteConnectionStringBuilder
         {
-            DataSource = Path.Combine(dataDir, "shelf.db"),
+            DataSource = Path.Combine(dataDir, "line.db"),
             Pooling = true,
         }.ToString();
 

@@ -4,11 +4,11 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 
-namespace Shelf.Server.Tests;
+namespace Line.Server.Tests;
 
 public class ApiTests
 {
-    private static ShelfApp Seeded() => new(seed: root =>
+    private static LineApp Seeded() => new(seed: root =>
     {
         Fixtures.Pdf(Path.Combine(root, "notes.pdf"), padBytes: 5000);
         Fixtures.Cbz(Path.Combine(root, "Manga", "One Piece", "v1.cbz"), "10.png", "2.png", "1.png");
@@ -167,13 +167,13 @@ public class ApiTests
         {
             var r = new HttpRequestMessage(HttpMethod.Put, $"/api/books/{id}/progress")
             { Content = JsonContent.Create(new { locator, percent = pct, finished = done }) };
-            if (profile.Length > 0) r.Headers.Add("X-Shelf-Profile", profile);
+            if (profile.Length > 0) r.Headers.Add("X-Line-Profile", profile);
             return r;
         }
         HttpRequestMessage Get(string profile)
         {
             var r = new HttpRequestMessage(HttpMethod.Get, "/api/books");
-            if (profile.Length > 0) r.Headers.Add("X-Shelf-Profile", profile);
+            if (profile.Length > 0) r.Headers.Add("X-Line-Profile", profile);
             return r;
         }
 
@@ -193,7 +193,7 @@ public class ApiTests
         Assert.True(d.GetProperty("finished").GetBoolean());
 
         // "recent" lists only books with progress for that profile.
-        var recent = await Json(await http.SendAsync(new HttpRequestMessage(HttpMethod.Get, "/api/books?sort=recent") { Headers = { { "X-Shelf-Profile", "nobody" } } }));
+        var recent = await Json(await http.SendAsync(new HttpRequestMessage(HttpMethod.Get, "/api/books?sort=recent") { Headers = { { "X-Line-Profile", "nobody" } } }));
         Assert.Equal(0, recent.GetArrayLength());
 
         Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"/api/profiles/{ana}")).StatusCode);
@@ -256,8 +256,8 @@ public class ApiTests
     {
         using var app = Seeded();
         var http = app.Ready();
-        Assert.Contains("shelf-index", await http.GetStringAsync("/"));
-        Assert.Contains("shelf-index", await http.GetStringAsync("/reader/some/client/route"));
+        Assert.Contains("line-index", await http.GetStringAsync("/"));
+        Assert.Contains("line-index", await http.GetStringAsync("/reader/some/client/route"));
 
         var req = new HttpRequestMessage(HttpMethod.Get, "/api/config");
         req.Headers.Add("Origin", "file://");
@@ -270,7 +270,7 @@ public class ApiTests
         var pre = new HttpRequestMessage(HttpMethod.Options, "/api/books/x/progress");
         pre.Headers.Add("Origin", "http://tv.local");
         pre.Headers.Add("Access-Control-Request-Method", "PUT");
-        pre.Headers.Add("Access-Control-Request-Headers", "x-shelf-profile,content-type");
+        pre.Headers.Add("Access-Control-Request-Headers", "x-line-profile,content-type");
         var preRes = await http.SendAsync(pre);
         Assert.True(preRes.IsSuccessStatusCode);
         Assert.Contains("PUT", string.Join(",", preRes.Headers.GetValues("Access-Control-Allow-Methods")));
@@ -297,7 +297,7 @@ public class ApiTests
     [Fact]
     public async Task ProxyForwardsMethodQueryBodyAndHeadersAndCopiesResponse()
     {
-        using var app = new ShelfApp(new() { ["SUWAYOMI_USER"] = "u", ["SUWAYOMI_PASS"] = "p" });
+        using var app = new LineApp(new() { ["SUWAYOMI_USER"] = "u", ["SUWAYOMI_PASS"] = "p" });
         var http = app.Ready();
         app.Upstream.On(HttpMethod.Post, "http://suwa.test:4567/api/graphql?x=1", _ =>
         {
@@ -320,7 +320,7 @@ public class ApiTests
     [Fact]
     public async Task ProxyPassesRangeAndStatusForImages()
     {
-        using var app = new ShelfApp();
+        using var app = new LineApp();
         var http = app.Ready();
         app.Upstream.On(HttpMethod.Get, "http://suwa.test:4567/api/v1/manga/1/thumbnail", req =>
         {
@@ -345,7 +345,7 @@ public class ApiTests
     [Fact]
     public async Task ProxyAnswers502WhenSuwayomiIsDown()
     {
-        using var app = new ShelfApp();
+        using var app = new LineApp();
         var http = app.Ready();
         app.Upstream.On(HttpMethod.Get, "http://suwa.test:4567/api/x", _ => throw new HttpRequestException("refused"));
         var res = await http.GetAsync("/suwayomi/api/x");
@@ -356,7 +356,7 @@ public class ApiTests
     [Fact]
     public async Task ImgPassesThroughAndRejectsBadPaths()
     {
-        using var app = new ShelfApp();
+        using var app = new LineApp();
         var http = app.Ready();
         app.Upstream.On(HttpMethod.Get, "http://suwa.test:4567/api/v1/manga/9/thumbnail", _ =>
         {
@@ -375,7 +375,7 @@ public class ApiTests
     [Fact]
     public async Task ImportForwardsBackupAsGraphQlMultipartAndMapsStatus()
     {
-        using var app = new ShelfApp();
+        using var app = new LineApp();
         var http = app.Ready();
         app.Upstream.Json(HttpMethod.Post, "http://suwa.test:4567/api/graphql",
             """{"data":{"restoreBackup":{"id":"job-42","status":{"mangaProgress":0,"state":"IDLE","totalManga":0}}}}""");
@@ -413,7 +413,7 @@ public class ApiTests
     [Fact]
     public async Task CbrWithUnreadableArchiveIsIndexedWithoutPagesAndPageCallFails()
     {
-        using var app = new ShelfApp(seed: root => File.WriteAllBytes(Path.Combine(root, "fake.cbr"), [0x52, 0x61, 0x72, 0x21, 0, 0]));
+        using var app = new LineApp(seed: root => File.WriteAllBytes(Path.Combine(root, "fake.cbr"), [0x52, 0x61, 0x72, 0x21, 0, 0]));
         var http = app.Ready();
         var books = await Json(await http.GetAsync("/api/books"));
         Assert.Equal(1, books.GetArrayLength());

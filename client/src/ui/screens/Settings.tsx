@@ -86,16 +86,16 @@ export function SettingsScreen() {
   )
 }
 
-/** Komikku / Mihon / Tachiyomi .tachibk restore through the Shelf server, with progress. */
+/** Komikku / Mihon / Tachiyomi .tachibk restore through the Line server, with progress. */
 function ImportBackup() {
-  const { shelf, companionOk, toast } = useApp()
+  const { companion, companionOk, toast } = useApp()
   const input = useRef<HTMLInputElement>(null)
   const [job, setJob] = useState<{ id: string; status: ImportStatus } | null>(null)
   const timer = useRef(0)
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
   const poll = (id: string) => {
-    shelf.importStatus(id).then((s) => {
+    companion.importStatus(id).then((s) => {
       setJob({ id, status: s })
       if (s.state === 'pending' || s.state === 'running') timer.current = window.setTimeout(() => poll(id), 1000)
       else toast(s.state === 'success' ? 'Backup restored' : 'Restore failed' + (s.message ? ': ' + s.message : ''))
@@ -106,7 +106,7 @@ function ImportBackup() {
     const f = input.current && input.current.files && input.current.files[0]
     if (!f) return
     setJob({ id: '', status: { state: 'pending', message: 'Uploading ' + f.name } })
-    shelf.importTachibk(f).then((r) => poll(r.jobId), (e) => {
+    companion.importTachibk(f).then((r) => poll(r.jobId), (e) => {
       setJob(null)
       toast(errorText(e))
     })
@@ -132,13 +132,13 @@ function ImportBackup() {
 }
 
 function ProfileSheet(props: { onClose: () => void }) {
-  const { shelf, profile, setProfile, toast } = useApp()
-  const list = useAsync(() => shelf.profiles(), [shelf])
+  const { companion, profile, setProfile, toast } = useApp()
+  const list = useAsync(() => companion.profiles(), [companion])
   const [name, setName] = useState('')
   const add = () => {
     if (!name.trim()) return
     const color = PROFILE_COLORS[(list.data ? list.data.length : 0) % PROFILE_COLORS.length]
-    shelf.createProfile(name.trim(), color).then((p) => { setName(''); setProfile(p.id); list.reload() }, (e) => toast(errorText(e)))
+    companion.createProfile(name.trim(), color).then((p) => { setName(''); setProfile(p.id); list.reload() }, (e) => toast(errorText(e)))
   }
   return (
     <Sheet title="Profiles" onClose={props.onClose}>

@@ -1,21 +1,21 @@
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.FileProviders;
-using Shelf.Server;
+using Line.Server;
 
 var builder = WebApplication.CreateSlimBuilder(args);
-var opts = ShelfOptions.From(builder.Configuration);
+var opts = LineOptions.From(builder.Configuration);
 
-// Loopback unless running in a container (or SHELF_BIND / ASPNETCORE_URLS say otherwise): no LAN exposure on dev machines.
+// Loopback unless running in a container (or LINE_BIND / ASPNETCORE_URLS say otherwise): no LAN exposure on dev machines.
 if (string.IsNullOrWhiteSpace(builder.Configuration["ASPNETCORE_URLS"]))
 {
-    var bind = builder.Configuration["SHELF_BIND"];
+    var bind = builder.Configuration["LINE_BIND"];
     if (string.IsNullOrWhiteSpace(bind))
         bind = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true" ? "0.0.0.0" : "127.0.0.1";
     builder.WebHost.UseUrls($"http://{bind}:{opts.Port}");
 }
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = null); // book and backup uploads can be large
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
-builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(0, ShelfJson.Default));
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(0, LineJson.Default));
 builder.Services.AddCors();
 builder.Services.AddSingleton(opts);
 builder.Services.AddSingleton(new Store(opts.DataDir));
@@ -24,7 +24,7 @@ builder.Services.AddSingleton(sp => new Suwayomi(opts, Suwayomi.DefaultHandler()
 
 var app = builder.Build();
 var webFound = Directory.Exists(opts.WebDir);
-Console.WriteLine($"Shelf companion {ShelfOptions.Version}: port {opts.Port}, suwayomi {opts.SuwayomiUrl}, data {opts.DataDir}, " +
+Console.WriteLine($"Line companion {LineOptions.Version}: port {opts.Port}, suwayomi {opts.SuwayomiUrl}, data {opts.DataDir}, " +
                   $"books {string.Join(';', opts.BooksDirs)}, web {(webFound ? opts.WebDir : "not found")}");
 
 var store = app.Services.GetRequiredService<Store>();
@@ -44,7 +44,7 @@ app.Use(async (ctx, next) =>
     {
         Console.WriteLine($"{ctx.Request.Method} {ctx.Request.Path}: {e}");
         ctx.Response.StatusCode = 500;
-        await ctx.Response.WriteAsJsonAsync(new ErrorResponse("internal error"), ShelfJson.Default.ErrorResponse);
+        await ctx.Response.WriteAsJsonAsync(new ErrorResponse("internal error"), LineJson.Default.ErrorResponse);
     }
 });
 
@@ -70,11 +70,11 @@ if (webFound)
     });
 }
 
-static IResult Err(int status, string message) => Results.Json(new ErrorResponse(message), ShelfJson.Default.ErrorResponse, statusCode: status);
+static IResult Err(int status, string message) => Results.Json(new ErrorResponse(message), LineJson.Default.ErrorResponse, statusCode: status);
 static IResult Ok<T>(T value, JsonTypeInfo<T> type) => Results.Json(value, type);
 static string ProfileOf(HttpRequest r)
 {
-    var p = r.Headers["X-Shelf-Profile"].ToString().Trim();
+    var p = r.Headers["X-Line-Profile"].ToString().Trim();
     return p.Length is > 0 and <= 64 ? p : Store.DefaultProfile;
 }
 static Book ToBook(BookRow b, BookProgress? progress) =>
@@ -84,18 +84,18 @@ var api = app.MapGroup("/api");
 
 // ---- health / config ----
 api.MapGet("/health", async Task<IResult> (HttpContext http) =>
-    Ok(new HealthResponse(true, ShelfOptions.Version, await suwayomi.Health(http.RequestAborted)), ShelfJson.Default.HealthResponse));
-api.MapGet("/config", () => Ok(new ConfigResponse("/suwayomi", opts.BooksEnabled), ShelfJson.Default.ConfigResponse));
+    Ok(new HealthResponse(true, LineOptions.Version, await suwayomi.Health(http.RequestAborted)), LineJson.Default.HealthResponse));
+api.MapGet("/config", () => Ok(new ConfigResponse("/suwayomi", opts.BooksEnabled), LineJson.Default.ConfigResponse));
 
 // ---- profiles ----
-api.MapGet("/profiles", () => Ok(store.Profiles(), ShelfJson.Default.ListProfile));
+api.MapGet("/profiles", () => Ok(store.Profiles(), LineJson.Default.ListProfile));
 api.MapPost("/profiles", (ProfileBody body) =>
 {
     var name = body.Name?.Trim() ?? "";
     if (name.Length is 0 or > 40) return Err(400, "name must be 1-40 characters");
     var color = body.Color?.Trim();
     if (string.IsNullOrEmpty(color) || color.Length > 32) color = "#888888";
-    return Ok(store.AddProfile(name, color), ShelfJson.Default.Profile);
+    return Ok(store.AddProfile(name, color), LineJson.Default.Profile);
 });
 api.MapDelete("/profiles/{id}", (string id) =>
 {
@@ -124,7 +124,7 @@ books.MapGet("", (HttpContext http, string? q, string? folder, string? sort) =>
         "recent" => list.Where(b => b.Progress is not null).OrderByDescending(b => b.Progress!.UpdatedAt, StringComparer.Ordinal),
         _ => list.OrderBy(b => b.Title, NaturalComparer.Instance),
     };
-    return Ok(list.ToList(), ShelfJson.Default.ListBook);
+    return Ok(list.ToList(), LineJson.Default.ListBook);
 });
 
 books.MapGet("/folders", () =>
@@ -136,10 +136,10 @@ books.MapGet("/folders", () =>
         var parts = b.Folder.Split('/');
         for (var i = 1; i <= parts.Length; i++) set.Add(string.Join('/', parts.Take(i)));
     }
-    return Ok(set.ToList(), ShelfJson.Default.ListString);
+    return Ok(set.ToList(), LineJson.Default.ListString);
 });
 
-books.MapPost("/rescan", () => Ok(new RescanResponse(library.Rescan()), ShelfJson.Default.RescanResponse));
+books.MapPost("/rescan", () => Ok(new RescanResponse(library.Rescan()), LineJson.Default.RescanResponse));
 
 books.MapPost("/upload", async (HttpContext http, string? folder) =>
 {
@@ -155,13 +155,13 @@ books.MapPost("/upload", async (HttpContext http, string? folder) =>
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.Move(up.TempPath, target);
         var row = library.AddFile(root, target);
-        return row is null ? Err(500, "could not index the uploaded book") : Ok(ToBook(row, null), ShelfJson.Default.Book);
+        return row is null ? Err(500, "could not index the uploaded book") : Ok(ToBook(row, null), LineJson.Default.Book);
     }
     finally { File.Delete(up.TempPath); }
 });
 
 books.MapGet("/{id}", (HttpContext http, string id) =>
-    store.Book(id) is { } b ? Ok(ToBook(b, store.Progress(ProfileOf(http.Request), id)), ShelfJson.Default.Book) : Err(404, "book not found"));
+    store.Book(id) is { } b ? Ok(ToBook(b, store.Progress(ProfileOf(http.Request), id)), LineJson.Default.Book) : Err(404, "book not found"));
 
 books.MapGet("/{id}/file", (string id) =>
 {
@@ -178,7 +178,7 @@ books.MapGet("/{id}/pages", (string id) =>
     {
         var names = library.Pages(b);
         var pages = names.Select((n, i) => new PageInfo(i, n, null, null)).ToList();
-        return Ok(new PagesResponse(pages.Count, pages), ShelfJson.Default.PagesResponse);
+        return Ok(new PagesResponse(pages.Count, pages), LineJson.Default.PagesResponse);
     }
     catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException or InvalidOperationException)
     {
@@ -235,7 +235,7 @@ books.MapPut("/{id}/progress", (HttpContext http, string id, ProgressBody body) 
 {
     if (store.Book(id) is null) return Err(404, "book not found");
     if (body.Locator is null || body.Locator.Length > 4096) return Err(400, "locator is required (4096 characters max)");
-    return Ok(store.PutProgress(ProfileOf(http.Request), id, body.Locator, body.Percent, body.Finished), ShelfJson.Default.BookProgress);
+    return Ok(store.PutProgress(ProfileOf(http.Request), id, body.Locator, body.Percent, body.Finished), LineJson.Default.BookProgress);
 });
 
 // ---- Suwayomi ----
@@ -259,14 +259,14 @@ api.MapPost("/import/tachibk", async (HttpContext http) =>
     {
         var name = Path.GetFileName(up.FileName.Replace('\\', '/'));
         var jobId = await suwayomi.RestoreBackup(up.TempPath, name.Length > 0 ? name : "backup.tachibk", http.RequestAborted);
-        return Ok(new ImportStarted(jobId), ShelfJson.Default.ImportStarted);
+        return Ok(new ImportStarted(jobId), LineJson.Default.ImportStarted);
     }
     catch (SuwayomiException e) { return Err(502, e.Message); }
     finally { File.Delete(up.TempPath); }
 });
 api.MapGet("/import/{jobId}", async (HttpContext http, string jobId) =>
 {
-    try { return Ok(await suwayomi.RestoreStatus(jobId, http.RequestAborted), ShelfJson.Default.ImportStatus); }
+    try { return Ok(await suwayomi.RestoreStatus(jobId, http.RequestAborted), LineJson.Default.ImportStatus); }
     catch (SuwayomiException e) { return Err(502, e.Message); }
 });
 

@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Net.Http.Headers;
 
-namespace Shelf.Server;
+namespace Line.Server;
 
 public static class Uploads
 {

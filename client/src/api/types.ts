@@ -1,5 +1,5 @@
 // The app-side model. Screens only ever see these types; suwayomi-map.ts turns Suwayomi's
-// GraphQL objects into them and companion.ts returns the Shelf API shapes (docs/api.md).
+// GraphQL objects into them and companion.ts returns the Line API shapes (docs/api.md).
 
 // ---- manga (Suwayomi) -----------------------------------------------------------------
 
@@ -100,7 +100,7 @@ export interface Chapter {
   pageCount: number
   /** ms since epoch, 0 if never read. */
   lastReadAt: number
-  /** ms since epoch: when Shelf/Suwayomi first saw the chapter. */
+  /** ms since epoch: when Line/Suwayomi first saw the chapter. */
   fetchedAt: number
 }
 
@@ -211,7 +211,7 @@ export interface ChapterPatch {
   lastPageRead?: number
 }
 
-// ---- Shelf companion (docs/api.md) ------------------------------------------------------
+// ---- Line companion (docs/api.md) ------------------------------------------------------
 
 export type BookFormat = 'pdf' | 'epub' | 'cbz' | 'cbr'
 

@@ -2,7 +2,7 @@ using System.IO.Compression;
 using System.Xml.Linq;
 using SharpCompress.Archives.Rar;
 
-namespace Shelf.Server;
+namespace Line.Server;
 
 /// <summary>Natural ordering for archive entry names: "page2" before "page10", case-insensitive.</summary>
 public sealed class NaturalComparer : IComparer<string>

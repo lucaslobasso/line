@@ -9,8 +9,8 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
     <StripSymbols>true</StripSymbols>
-    <AssemblyName>shelf-server</AssemblyName>
-    <RootNamespace>Shelf.Server</RootNamespace>
+    <AssemblyName>line-server</AssemblyName>
+    <RootNamespace>Line.Server</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

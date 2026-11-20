@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { bookQuery, CompanionApi, ShelfApiError } from './companion'
+import { bookQuery, CompanionApi, LineApiError } from './companion'
 import { joinUrl, normalizeServer, originBase } from './server'
 
 interface Call { url: string; init: RequestInit }
@@ -20,8 +20,8 @@ describe('server url', () => {
   it('normalizes typed addresses', () => {
     expect(normalizeServer('192.168.1.20')).toBe('http://192.168.1.20:7337')
     expect(normalizeServer(' nas:8080/ ')).toBe('http://nas:8080')
-    expect(normalizeServer('https://shelf.example.com/')).toBe('https://shelf.example.com:7337')
-    expect(normalizeServer('https://shelf.example.com/sub')).toBe('https://shelf.example.com/sub')
+    expect(normalizeServer('https://companion.example.com/')).toBe('https://companion.example.com:7337')
+    expect(normalizeServer('https://companion.example.com/sub')).toBe('https://companion.example.com/sub')
     expect(normalizeServer('')).toBe('')
   })
 
@@ -50,7 +50,7 @@ describe('CompanionApi', () => {
     return api.books({ folder: 'Comics' }).then((books) => {
       expect(books).toEqual([])
       expect(calls[0].url).toBe('http://nas:7337/api/books?folder=Comics')
-      expect((calls[0].init.headers as { [k: string]: string })['X-Shelf-Profile']).toBe('kid')
+      expect((calls[0].init.headers as { [k: string]: string })['X-Line-Profile']).toBe('kid')
     })
   })
 
@@ -65,12 +65,12 @@ describe('CompanionApi', () => {
     })
   })
 
-  it('turns { error } bodies into ShelfApiError', () => {
+  it('turns { error } bodies into LineApiError', () => {
     mockFetch(404, { error: 'No such book' })
     return new CompanionApi('').book('x').then(
       () => { throw new Error('should fail') },
-      (e: ShelfApiError) => {
-        expect(e).toBeInstanceOf(ShelfApiError)
+      (e: LineApiError) => {
+        expect(e).toBeInstanceOf(LineApiError)
         expect(e.message).toBe('No such book')
         expect(e.status).toBe(404)
       },

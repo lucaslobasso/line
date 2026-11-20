@@ -42,7 +42,7 @@ export type Route =
   | { name: 'source'; id: string; query?: string; latest?: boolean }
   | { name: 'search'; query: string }
   | { name: 'reader'; seriesId: number; chapterId: number }
-  /** A book from the Shelf companion. BookScreen (src/books/) picks the reader by format. */
+  /** A book from the Line companion. BookScreen (src/books/) picks the reader by format. */
   | { name: 'book'; id: string }
 
 interface Entry {
@@ -61,11 +61,11 @@ export interface Nav {
 
 export interface AppCtx {
   manga: MangaApi
-  shelf: CompanionApi
+  companion: CompanionApi
   /** Server base URL in use ('' = same origin). */
   server: string
   setServer(url: string | null): void
-  /** The Shelf companion answered /api/health (books, profiles and imports work). */
+  /** The Line companion answered /api/health (books, profiles and imports work). */
   companionOk: boolean
   booksEnabled: boolean
   profile: string
@@ -284,7 +284,7 @@ function Main(props: {
 }) {
   const manga = useMemo(() => new SuwayomiApi(props.server, isTizen && props.companionOk), [props.server, props.companionOk])
   const [profile, setProfileState] = useState(loadProfile)
-  const shelf = useMemo(() => new CompanionApi(props.server, profile), [props.server, profile])
+  const companion = useMemo(() => new CompanionApi(props.server, profile), [props.server, profile])
   const [prefs, setPrefsState] = useState(loadReaderPrefs)
   const [stack, setStack] = useState<Entry[]>([{ key: 0, route: { name: 'tabs', tab: 'library' } }])
   const stackRef = useRef(stack)
@@ -305,7 +305,7 @@ function Main(props: {
       pop,
       push(route) {
         apply(stackRef.current.concat([entry(route)]))
-        if (useHistory) history.pushState({ shelf: true }, '')
+        if (useHistory) history.pushState({ companion: true }, '')
       },
       replace(route) {
         apply(stackRef.current.slice(0, -1).concat([entry(route)]))
@@ -363,7 +363,7 @@ function Main(props: {
 
   const ctx: AppCtx = {
     manga,
-    shelf,
+    companion,
     server: props.server,
     setServer: props.setServer,
     companionOk: props.companionOk,
@@ -407,21 +407,21 @@ function Main(props: {
 export interface Probe {
   /** Suwayomi answered through the proxy. */
   manga: boolean
-  /** The Shelf companion answered /api/health. */
+  /** The Line companion answered /api/health. */
   companion: boolean
   booksEnabled: boolean
   error?: string
 }
 
 /**
- * Checks a server: the Shelf companion's /api/health first, then Suwayomi through the proxy
+ * Checks a server: the Line companion's /api/health first, then Suwayomi through the proxy
  * on its own (a dev setup with only the Vite proxy has no companion; manga still works).
  */
 export function probeServer(base: string): Promise<Probe> {
-  const shelf = new CompanionApi(base)
+  const api = new CompanionApi(base)
   const manga = new SuwayomiApi(base)
-  const companion = shelf.health().then(
-    (h) => shelf.config().then((c) => ({ ok: !!h.ok, books: !!c.booksEnabled }), () => ({ ok: !!h.ok, books: true })),
+  const companion = api.health().then(
+    (h) => api.config().then((c) => ({ ok: !!h.ok, books: !!c.booksEnabled }), () => ({ ok: !!h.ok, books: true })),
     () => ({ ok: false, books: false }),
   )
   const suwa = manga.serverVersion().then(() => true, () => false)

@@ -1,4 +1,4 @@
-/* Shelf UI. Dark first. Written for Chromium 63 (Tizen 5.0) too: no flex `gap`, no
+/* Line UI. Dark first. Written for Chromium 63 (Tizen 5.0) too: no flex `gap`, no
    aspect-ratio, no inset, no clamp/min/max, no :is/:where/:has, no backdrop-filter. Grid uses
    grid-gap. Sizes are rem; --ui-scale sets the root size (larger on the TV). System fonts
    only: nothing is fetched from the internet at runtime. */

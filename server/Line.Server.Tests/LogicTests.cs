@@ -1,7 +1,7 @@
 using System.IO.Compression;
 using System.Xml.Linq;
 
-namespace Shelf.Server.Tests;
+namespace Line.Server.Tests;
 
 public class LogicTests
 {
@@ -23,7 +23,7 @@ public class LogicTests
     [Fact]
     public void CbzListsSortedImagesAndExtractsBytes()
     {
-        var dir = Directory.CreateTempSubdirectory("shelf-cbz-").FullName;
+        var dir = Directory.CreateTempSubdirectory("line-cbz-").FullName;
         try
         {
             var path = Path.Combine(dir, "x.cbz");
@@ -40,7 +40,7 @@ public class LogicTests
     [Fact]
     public void EpubCoverFoundViaMetaAndViaProperty()
     {
-        var dir = Directory.CreateTempSubdirectory("shelf-epub-").FullName;
+        var dir = Directory.CreateTempSubdirectory("line-epub-").FullName;
         try
         {
             var a = Path.Combine(dir, "a.epub");
@@ -106,7 +106,7 @@ public class LogicTests
     [Fact]
     public void SafePathKeepsResultInsideRootAndStripsDirsFromNames()
     {
-        var root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "shelf-root"));
+        var root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "line-root"));
         Assert.Equal(Path.Combine(root, "Manga", "One Piece", "v1.cbz"), SafePath.Combine(root, "/Manga/./One Piece/", "v1.cbz"));
         Assert.Equal(Path.Combine(root, "evil.pdf"), SafePath.Combine(root, null, "../../evil.pdf"));
         Assert.Equal("Manga/One Piece", SafePath.Folder("Manga\\One Piece"));

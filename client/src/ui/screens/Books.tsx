@@ -1,4 +1,4 @@
-// Books tab: the Shelf companion's ebooks (PDF / EPUB / CBZ / CBR) as covers. Opening one goes
+// Books tab: the Line companion's ebooks (PDF / EPUB / CBZ / CBR) as covers. Opening one goes
 // to the `book` route (src/books/BookScreen.tsx), where the format-specific readers plug in.
 
 import { useState } from 'preact/hooks'
@@ -7,12 +7,12 @@ import { useApp } from '../app'
 import { Button, ChipTabs, CoverGrid, Header, Loader, Message, TextField, useAsync } from '../components'
 
 export function BooksScreen() {
-  const { shelf, nav, companionOk, profile } = useApp()
+  const { companion, nav, companionOk, profile } = useApp()
   const [sort, setSort] = useState<BookSort>('recent')
   const [query, setQuery] = useState('')
   const [submitted, setSubmitted] = useState('')
-  const books = useAsync(() => (companionOk ? shelf.books({ sort, q: submitted }) : Promise.resolve([] as Book[])),
-    [shelf, sort, submitted, companionOk, profile])
+  const books = useAsync(() => (companionOk ? companion.books({ sort, q: submitted }) : Promise.resolve([] as Book[])),
+    [companion, sort, submitted, companionOk, profile])
 
   if (!companionOk) {
     return (
@@ -25,7 +25,7 @@ export function BooksScreen() {
   return (
     <div class="tab-screen">
       <Header title="Books">
-        <Button class="btn-icon btn-ghost" icon="refresh" label="Rescan" onClick={() => shelf.rescan().then(books.reload, books.reload)} />
+        <Button class="btn-icon btn-ghost" icon="refresh" label="Rescan" onClick={() => companion.rescan().then(books.reload, books.reload)} />
       </Header>
       <div class="toolbar">
         <TextField value={query} onInput={setQuery} onSubmit={() => setSubmitted(query)} placeholder="Search books" icon="search" type="search" first />
@@ -51,7 +51,7 @@ export function BooksScreen() {
 }
 
 export function BookCard(props: { book: Book; onSelect: () => void }) {
-  const { shelf } = useApp()
+  const { companion } = useApp()
   const b = props.book
   const [bad, setBad] = useState(!b.hasCover)
   const pct = b.progress && !b.progress.finished ? Math.round(b.progress.percent * 100) : 0
@@ -59,7 +59,7 @@ export function BookCard(props: { book: Book; onSelect: () => void }) {
     <div class="card" data-f="" tabIndex={-1} onClick={props.onSelect}>
       <div class="cover">
         {!bad
-          ? <img class="cover-img" src={shelf.bookCoverUrl(b.id)} alt="" loading="lazy" onError={() => setBad(true)} />
+          ? <img class="cover-img" src={companion.bookCoverUrl(b.id)} alt="" loading="lazy" onError={() => setBad(true)} />
           : <div class="cover-fallback">{b.title}</div>}
         {pct ? <div class="cover-progress"><div style={{ width: pct + '%' }} /></div> : null}
       </div>

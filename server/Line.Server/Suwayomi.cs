@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 
-namespace Shelf.Server;
+namespace Line.Server;
 
 public sealed class SuwayomiException(string message, Exception? inner = null) : Exception(message, inner);
 
@@ -21,10 +21,10 @@ public sealed class Suwayomi
     private static readonly string[] PassResponseHeaders =
         ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified", "Cache-Control", "Content-Disposition"];
 
-    private readonly ShelfOptions _opts;
+    private readonly LineOptions _opts;
     private readonly HttpClient _http;
 
-    public Suwayomi(ShelfOptions opts, HttpMessageHandler handler)
+    public Suwayomi(LineOptions opts, HttpMessageHandler handler)
     {
         _opts = opts;
         // Image and GraphQL calls can be slow while Suwayomi fetches from a source; the caller's abort token ends them.
@@ -79,7 +79,7 @@ public sealed class Suwayomi
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         {
             http.Response.StatusCode = StatusCodes.Status502BadGateway;
-            await http.Response.WriteAsJsonAsync(new ErrorResponse("suwayomi unreachable"), ShelfJson.Default.ErrorResponse, cancellationToken: ct);
+            await http.Response.WriteAsJsonAsync(new ErrorResponse("suwayomi unreachable"), LineJson.Default.ErrorResponse, cancellationToken: ct);
             return;
         }
         using (res)
@@ -196,7 +196,7 @@ public sealed class Suwayomi
 
     /// <summary>
     /// Suwayomi BackupRestoreState (IDLE, SUCCESS, FAILURE, RESTORING_CATEGORIES, RESTORING_MANGA, RESTORING_META, ...)
-    /// plus mangaProgress/totalManga to the Shelf import status.
+    /// plus mangaProgress/totalManga to the Line import status.
     /// </summary>
     public static ImportStatus MapRestoreStatus(string? state, int mangaProgress, int totalManga)
     {

@@ -19,21 +19,21 @@ RUN case "$TARGETARCH" in \
       arm64) RID=linux-musl-arm64 ;; \
       *)     RID=linux-musl-x64 ;; \
     esac \
- && dotnet publish server/Shelf.Server -c Release -r "$RID" -o /out \
+ && dotnet publish server/Line.Server -c Release -r "$RID" -o /out \
  && rm -f /out/*.pdb /out/*.dbg
 
 # 3. Runtime
 FROM mcr.microsoft.com/dotnet/runtime-deps:11.0-alpine
-RUN addgroup -S shelf && adduser -S -G shelf -H -s /sbin/nologin shelf \
- && mkdir /data /books && chown shelf:shelf /data /books
+RUN addgroup -S line && adduser -S -G line -H -s /sbin/nologin line \
+ && mkdir /data /books && chown line:line /data /books
 WORKDIR /app
 # The binary plus the native SQLite library (libe_sqlite3.so) published next to it.
 COPY --from=server /out/ ./
 COPY --from=web /src/client/dist ./wwwroot
-ENV SHELF_PORT=7337 SHELF_DATA=/data SHELF_BOOKS_DIRS=/books SHELF_WEB_ROOT=/app/wwwroot SUWAYOMI_URL=http://suwayomi:4567
-USER shelf
+ENV LINE_PORT=7337 LINE_DATA=/data LINE_BOOKS_DIRS=/books LINE_WEB_ROOT=/app/wwwroot SUWAYOMI_URL=http://suwayomi:4567
+USER line
 VOLUME /data
 EXPOSE 7337
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD sh -c 'wget -q -O /dev/null "http://127.0.0.1:${SHELF_PORT}/api/health"' || exit 1
-ENTRYPOINT ["/app/shelf-server"]
+  CMD sh -c 'wget -q -O /dev/null "http://127.0.0.1:${LINE_PORT}/api/health"' || exit 1
+ENTRYPOINT ["/app/line-server"]

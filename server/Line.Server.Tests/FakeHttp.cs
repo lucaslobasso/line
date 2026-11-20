@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text;
 
-namespace Shelf.Server.Tests;
+namespace Line.Server.Tests;
 
 public sealed record FakeCall(HttpMethod Method, string Url, string? Body, string? Auth, string? Range, string? ContentType, string? Accept);
 
