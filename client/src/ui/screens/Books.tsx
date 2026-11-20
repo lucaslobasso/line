@@ -74,7 +74,14 @@ export function BooksScreen(props: { active?: boolean }) {
       <div class="page" data-vscroll="">
         <Loader state={books}>
           {(list) => list.length === 0
-            ? <Message text="No books yet. Upload PDF, EPUB, CBZ or CBR files, or put them in the server's books folder." />
+            ? submitted
+              ? <Message text={'No books match "' + submitted + '".'} />
+              : sort === 'recent'
+                // Recent lists only books with progress on this profile: a new profile starts here empty.
+                ? <Message text="Nothing read yet on this profile.">
+                  <Button first onClick={() => setSort('title')}>All books</Button>
+                </Message>
+                : <Message text="No books yet. Upload PDF, EPUB, CBZ or CBR files, or put them in the server's books folder." />
             : (
               <CoverGrid>
                 {list.map((b) => <BookCard key={b.id + (b.hasCover ? ':c' : '')} book={b} onSelect={() => nav.push({ name: 'book', id: b.id })} onMenu={() => setMenu(b)} />)}
