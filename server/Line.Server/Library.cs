@@ -191,7 +191,9 @@ public sealed class Library : IDisposable
         var id = IdFor(rel);
         var format = BookFormats.FromPath(file)!;
         var mtime = info.LastWriteTimeUtc.Ticks;
-        if (old is not null && old.Path == file && old.SizeBytes == info.Length && old.MtimeTicks == mtime)
+        // Unchanged files keep their row, except comics that could not be read last time (retried: the reader may have improved).
+        if (old is not null && old.Path == file && old.SizeBytes == info.Length && old.MtimeTicks == mtime
+            && !(old.PageCount is null && format is "cbz" or "cbr"))
             return old with { HasCover = File.Exists(CoverPath(id)) };
 
         int? pages = null;
