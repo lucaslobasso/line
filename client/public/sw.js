@@ -5,8 +5,17 @@
 //  - downloaded pages and files (cache 'line-offline', filled by src/offline/downloads.ts): cache first,
 //    including HTTP Range answers for PDFs and EPUBs
 //  - everything else (the API, Suwayomi, anything not downloaded): the network, untouched
-var SHELL_CACHE = 'line-shell-v1'
+// The shell cache is per build: the build stamps BUILD (src/offline/sw-version.ts), so a deploy
+// ships a new sw.js, and activating it deletes the shell caches of older builds.
+var BUILD = '__LINE_BUILD__'
+var SHELL_PREFIX = 'line-shell-'
+var SHELL_CACHE = SHELL_PREFIX + BUILD
 var OFFLINE_CACHE = 'line-offline'
+
+/** Cache names to delete on activate: other builds' shell caches (never the offline downloads). */
+function staleCaches(names, current) {
+  return names.filter(function (n) { return n.indexOf(SHELL_PREFIX) === 0 && n !== current })
+}
 
 // What the cache-first rule covers (paths are matched without the origin or query).
 var OFFLINE_PATHS = [
@@ -112,7 +121,11 @@ function staleWhileRevalidate(request) {
 
 if (typeof self !== 'undefined' && self.addEventListener && typeof Response !== 'undefined') {
   self.addEventListener('install', function () { self.skipWaiting() })
-  self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()) })
+  self.addEventListener('activate', function (e) {
+    e.waitUntil(caches.keys().then(function (names) {
+      return Promise.all(staleCaches(names, SHELL_CACHE).map(function (n) { return caches.delete(n) }))
+    }).then(undefined, function () {}).then(function () { return self.clients.claim() }))
+  })
 
   self.addEventListener('fetch', function (e) {
     var req = e.request
@@ -137,4 +150,7 @@ if (typeof self !== 'undefined' && self.addEventListener && typeof Response !== 
   })
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { classify: classify, parseRange: parseRange }
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { classify: classify, parseRange: parseRange, staleCaches: staleCaches, SHELL_CACHE: SHELL_CACHE }
+}
+

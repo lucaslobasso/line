@@ -48,3 +48,7 @@ extension APKs); ebooks (PDF/EPUB/CBZ/CBR) are served by the Line companion. Sib
 - CSS order (`main.tsx`): transit fonts, tokens, accent, base, nav, then `ui/styles.css`, then `reader/reader.css`.
   Use the tokens (`--s*`, `--fs-*`, `--r-*`, `--z-*`, `--dur-*`); 1rem = 16px at 1920 wide and on the TV (tokens.css owns the root size).
 - Reading text (EPUB) uses `--font-reading`, never Fira Code; `.no-liga` on URLs, file names and paths.
+- Shell: transit `<Nav>` in `Main` (`app.tsx`), screens in `.app-stage`; visited tabs stay mounted (hidden panes, display:none).
+  Sheets lift `.app-stage` above the nav while open (`html.sheet-open`). Pointer presses never leave focus rings (focus = d-pad).
+- `public/sw.js` shell cache is per build: the `line-sw-version` Vite plugin stamps `__LINE_BUILD__` (`src/offline/sw-version.ts`),
+  activate purges older `line-shell-*` caches. `build:tizen` moves the inlined Fira Code out of app.css into `fonts/`.
