@@ -7,6 +7,10 @@ WORKDIR /src/client
 COPY client/package.json client/package-lock.json ./
 RUN npm ci
 COPY client/ ./
+# The build has no .git: pass the short commit hash (docker build --build-arg LINE_COMMIT=$(git rev-parse --short HEAD))
+# so Settings > About shows it (client/build-info.ts); unset shows "dev".
+ARG LINE_COMMIT=
+ENV LINE_COMMIT=$LINE_COMMIT
 RUN npm run build
 
 # 2. Companion server, Native AOT

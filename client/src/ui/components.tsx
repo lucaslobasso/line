@@ -6,9 +6,13 @@ import type { ComponentChildren } from 'preact'
 import type { Series } from '../api/types'
 import { IME_CANCEL, IME_DONE } from '../platform'
 import { useApp, useKeys } from './app'
-import { ensureFocus, focusEl, focused, move, popScope, pushScope } from './focus'
-import { Icon } from './icons'
-import type { IconName } from './icons'
+import { ensureFocus, focusEl, focused, focusFirst, move, popScope, pushScope } from './focus'
+
+import { Icon } from './transit/src/Icon'
+import type { IconName } from './transit/src/Icon'
+
+export { Icon }
+export type { IconName }
 
 // ---- data -----------------------------------------------------------------------------
 
@@ -54,6 +58,23 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): AsyncState<T
     reload: () => run(false),
     set: (data: T) => setState({ data, loading: false }),
   }
+}
+
+/**
+ * D-pad start for screens whose content loads after they open: when `ready` first turns true
+ * (and keys are in use), focus moves to the content's `data-f-first` element, unless the user
+ * already moved focus somewhere other than the header (which is all there was to focus before).
+ */
+export function useFirstFocus(ready: boolean, active: boolean): void {
+  const done = useRef(false)
+  useEffect(() => {
+    if (!ready || done.current || !active) return
+    done.current = true
+    if (!document.documentElement.classList.contains('keys')) return
+    const f = focused()
+    if (f && !(f.closest && f.closest('.header'))) return
+    window.setTimeout(focusFirst, 0)
+  }, [ready, active])
 }
 
 /** Calls `fn` each time `active` turns true again after having been false. */
@@ -105,8 +126,8 @@ export function chapterLabel(c: { name: string; number: number }): string {
 // ---- small pieces ---------------------------------------------------------------------
 
 /**
- * The one button. `class` adds variants from styles.css: btn-sm, btn-ghost, btn-chip (filter
- * chips and tabs, with is-current), btn-icon (icon only, give it a `label`), btn-danger.
+ * The one button (transit-ui `.btn`). `class` adds variants: btn-sm, btn-ghost, btn-icon (icon
+ * only, give it a `label`), btn-danger; is-accent (Line) tints it. Filter chips use <Chip>.
  */
 export function Button(props: {
   onClick: () => void
@@ -140,7 +161,36 @@ export function Button(props: {
       }}
     >
       {props.icon ? <Icon name={props.icon} /> : null}
-      {props.children != null ? <span class="btn-text">{props.children}</span> : null}
+      {props.children != null ? <span class="btn-label">{props.children}</span> : null}
+    </button>
+  )
+}
+
+/** A filter / tab chip (transit-ui `.chip`); `current` marks the selected one. */
+export function Chip(props: {
+  onClick: () => void
+  children: ComponentChildren
+  current?: boolean
+  first?: boolean
+  fk?: string
+  badge?: number
+}) {
+  return (
+    <button
+      type="button"
+      class={'chip' + (props.current ? ' is-current' : '')}
+      data-f=""
+      data-fk={props.fk}
+      data-f-first={props.first ? '' : undefined}
+      tabIndex={-1}
+      aria-pressed={props.current ? 'true' : 'false'}
+      onClick={(e) => {
+        e.stopPropagation()
+        props.onClick()
+      }}
+    >
+      {props.children}
+      {props.badge ? <span class="chip-count tnum">{props.badge}</span> : null}
     </button>
   )
 }
@@ -149,12 +199,31 @@ export function Spinner() {
   return <div class="spinner-wrap"><div class="spinner" /></div>
 }
 
-export function Message(props: { text: string; onRetry?: () => void; first?: boolean; children?: ComponentChildren }) {
+/**
+ * An empty or error state (transit-ui `.empty` / `.error`): optional icon and title, the text,
+ * then actions (children, and Retry when `onRetry` is given).
+ */
+export function Message(props: {
+  text: string
+  title?: string
+  icon?: IconName
+  error?: boolean
+  onRetry?: () => void
+  first?: boolean
+  children?: ComponentChildren
+}) {
+  const icon = props.icon || (props.error ? 'error' : undefined)
   return (
-    <div class="message">
-      <p>{props.text}</p>
-      {props.children}
-      {props.onRetry ? <Button onClick={props.onRetry} first={props.first}>Retry</Button> : null}
+    <div class={props.error ? 'error' : 'empty'} role={props.error ? 'alert' : undefined}>
+      {icon ? <Icon name={icon} class="state-icon" /> : null}
+      {props.title ? <h2 class="state-title">{props.title}</h2> : null}
+      <p class="state-text">{props.text}</p>
+      {props.children || props.onRetry ? (
+        <div class="state-actions">
+          {props.children}
+          {props.onRetry ? <Button onClick={props.onRetry} first={props.first} icon="refresh">Retry</Button> : null}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -163,12 +232,52 @@ export function Message(props: { text: string; onRetry?: () => void; first?: boo
 export function Loader<T>(props: { state: AsyncState<T>; children: (data: T) => ComponentChildren }) {
   const s = props.state
   if (s.data !== undefined) return <>{props.children(s.data)}</>
-  if (s.error) return <Message text={errorText(s.error)} onRetry={s.reload} first />
+  if (s.error) return <Message error text={errorText(s.error)} onRetry={s.reload} first />
   return <Spinner />
 }
 
+/** Transient message (transit-ui `.toast`); clears the rail / tab bar by itself. */
 export function Toast(props: { text: string }) {
   return <div class="toast" role="status"><span class="toast-body">{props.text}</span></div>
+}
+
+/**
+ * A page / position slider (transit-ui `input.slider`) the d-pad can reach: Left / Right step it
+ * (mirrored when `rtl`), Up / Down leave it. Touch and mouse drag it natively.
+ */
+export function RangeSlider(props: {
+  value: number
+  max: number
+  onSeek: (v: number) => void
+  rtl?: boolean
+  label: string
+  fk?: string
+}) {
+  const ref = useRef<HTMLInputElement>(null)
+  const max = Math.max(0, props.max)
+  useKeys((a) => {
+    if (focused() !== ref.current || (a !== 'left' && a !== 'right')) return false
+    const up = (a === 'right') !== !!props.rtl
+    const v = Math.max(0, Math.min(max, props.value + (up ? 1 : -1)))
+    if (v !== props.value) props.onSeek(v)
+    return true
+  }, true)
+  return (
+    <input
+      ref={ref}
+      class="slider"
+      type="range"
+      min={0}
+      max={max}
+      value={props.value}
+      data-f=""
+      data-fk={props.fk}
+      tabIndex={-1}
+      aria-label={props.label}
+      dir={props.rtl ? 'rtl' : 'ltr'}
+      onInput={(e) => props.onSeek(Number((e.currentTarget as HTMLInputElement).value))}
+    />
+  )
 }
 
 /**
@@ -205,6 +314,8 @@ export function TextField(props: {
   fk?: string
   icon?: IconName
   autoFocus?: boolean
+  /** Extra class on the field (`no-liga` for addresses). */
+  class?: string
 }) {
   const wrap = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -240,7 +351,7 @@ export function TextField(props: {
   return (
     <div
       ref={wrap}
-      class="field"
+      class={'field' + (props.class ? ' ' + props.class : '')}
       data-f=""
       data-fk={props.fk}
       data-f-first={props.first ? '' : undefined}
@@ -273,18 +384,17 @@ export function ChipTabs<T extends string | number>(props: {
   fkPrefix?: string
 }) {
   return (
-    <div class="chips" data-hscroll="">
+    <div class="chip-row" data-hscroll="">
       {props.items.map((it) => (
-        <Button
+        <Chip
           key={String(it.id)}
-          class="btn-chip"
           current={it.id === props.current}
           fk={props.fkPrefix ? props.fkPrefix + it.id : undefined}
+          badge={it.badge}
           onClick={() => props.onSelect(it.id)}
         >
           {it.label}
-          {it.badge ? <span class="chip-badge">{it.badge}</span> : null}
-        </Button>
+        </Chip>
       ))}
     </div>
   )
@@ -295,9 +405,9 @@ export function Header(props: { title: string; subtitle?: string; back?: boolean
   const { nav } = useApp()
   return (
     <header class="header">
-      {props.back ? <Button class="btn-icon btn-ghost" icon="back" label="Back" onClick={() => nav.back()} /> : null}
+      {props.back ? <Button class="btn-icon btn-ghost header-back" icon="chevron-left" label="Back" onClick={() => nav.back()} /> : null}
       <div class="header-title">
-        <h1>{props.title}</h1>
+        <h1 class={props.back ? 'header-h header-h-sub' : 'header-h'}>{props.title}</h1>
         {props.subtitle ? <div class="header-sub">{props.subtitle}</div> : null}
       </div>
       <div class="header-actions">{props.children}</div>
@@ -307,15 +417,17 @@ export function Header(props: { title: string; subtitle?: string; back?: boolean
 
 // ---- covers ---------------------------------------------------------------------------
 
-export function Cover(props: { path: string; title: string; width?: number }) {
+/** A series cover in a transit-ui poster box (2:3); `children` sit on top (badges, progress). */
+export function Cover(props: { path: string; title: string; width?: number; children?: ComponentChildren }) {
   const { manga } = useApp()
   const [bad, setBad] = useState('')
   const src = props.path ? manga.imageUrl(props.path, props.width || COVER_WIDTH) : ''
   return (
-    <div class="cover">
+    <div class="card-box card-box-poster">
       {src && src !== bad
-        ? <img class="cover-img" src={src} alt="" loading="lazy" onError={() => setBad(src)} />
-        : <div class="cover-fallback">{props.title}</div>}
+        ? <img class="card-img" src={src} alt="" loading="lazy" onError={() => setBad(src)} />
+        : <div class="card-fallback">{props.title}</div>}
+      {props.children}
     </div>
   )
 }
@@ -346,13 +458,16 @@ export function SeriesCard(props: {
       tabIndex={-1}
       onClick={() => props.onSelect(s)}
     >
-      <Cover path={s.coverPath} title={s.title} />
-      <div class="card-badges">
-        {props.badge ? <span class="badge badge-unread">{props.badge}</span> : null}
-        {props.badge2 ? <span class="badge badge-dl">{props.badge2}</span> : null}
-        {props.inLibrary ? <span class="badge badge-lib">In library</span> : null}
-      </div>
-      <div class="card-title">{s.title}</div>
+      <Cover path={s.coverPath} title={s.title}>
+        {props.badge || props.badge2 || props.inLibrary ? (
+          <div class="card-badges">
+            {props.badge ? <span class="badge badge-accent" title="Unread">{props.badge}</span> : null}
+            {props.badge2 ? <span class="badge badge-dl" title="Downloaded">{props.badge2}</span> : null}
+            {props.inLibrary ? <span class="badge badge-scrim">In library</span> : null}
+          </div>
+        ) : null}
+      </Cover>
+      <div class="card-meta"><div class="card-title clamp-2">{s.title}</div></div>
     </div>
   )
 }
@@ -379,11 +494,25 @@ export function useNearEnd(ref: { current: HTMLElement | null }, onMore: () => v
 
 // ---- sheets (modal panels) -------------------------------------------------------------
 
+let openSheets = 0
+
+/**
+ * Sheets render inside their screen, and the screens sit in `.app-stage`, a fixed box and so its
+ * own stacking context below the rail / tab bar. While a sheet or dialog is open `html.sheet-open`
+ * is set (classList) and transit-ui's nav.css lifts the stage to --z-sheet.
+ */
+export function sheetOpened(delta: number): void {
+  openSheets = Math.max(0, openSheets + delta)
+  if (openSheets) document.documentElement.classList.add('sheet-open')
+  else document.documentElement.classList.remove('sheet-open')
+}
+
 /**
  * A modal panel from the bottom (tablet) or the side (TV, desktop). Confines d-pad focus to
  * itself while open; Back or a tap outside closes it.
  */
-export function Sheet(props: { title?: string; onClose: () => void; children: ComponentChildren; wide?: boolean }) {
+
+export function Sheet(props: { title?: string; sub?: string; onClose: () => void; children: ComponentChildren; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const prev = useRef<HTMLElement | null>(null)
   useEffect(() => {
@@ -391,8 +520,10 @@ export function Sheet(props: { title?: string; onClose: () => void; children: Co
     if (!el) return
     prev.current = focused()
     pushScope(el)
+    sheetOpened(1)
     if (document.documentElement.classList.contains('keys')) ensureFocus()
     return () => {
+      sheetOpened(-1)
       popScope(el)
       if (prev.current) focusEl(prev.current)
     }
@@ -405,16 +536,23 @@ export function Sheet(props: { title?: string; onClose: () => void; children: Co
     return false
   }, true)
   return (
-    <div class="sheet-backdrop" onClick={props.onClose}>
-      <div class={'sheet' + (props.wide ? ' sheet-wide' : '')} ref={ref} onClick={(e) => e.stopPropagation()}>
-        {props.title ? <h2 class="sheet-title">{props.title}</h2> : null}
+    <div class="sheet-layer">
+      <div class="sheet-backdrop" onClick={props.onClose} />
+      <div class={'sheet' + (props.wide ? ' sheet-wide' : '')} ref={ref} role="dialog" aria-modal="true" aria-label={props.title}>
+        <div class="sheet-grab" />
+        {props.title ? (
+          <div class="sheet-head">
+            <h2 class="sheet-title">{props.title}</h2>
+            {props.sub ? <div class="sheet-sub">{props.sub}</div> : null}
+          </div>
+        ) : null}
         <div class="sheet-body" data-vscroll="">{props.children}</div>
       </div>
     </div>
   )
 }
 
-/** A full-width row in a sheet or a settings list. */
+/** A full-width row in a sheet or a settings list (transit-ui `.list-item`). */
 export function Row(props: {
   label: ComponentChildren
   sub?: ComponentChildren
@@ -425,10 +563,12 @@ export function Row(props: {
   danger?: boolean
   current?: boolean
   fk?: string
+  /** Extra class on the sub line (`no-liga` for addresses and file names). */
+  subClass?: string
 }) {
   return (
     <div
-      class={'row' + (props.danger ? ' row-danger' : '') + (props.current ? ' is-current' : '')}
+      class={'list-item' + (props.danger ? ' list-item-danger' : '') + (props.current ? ' is-current' : '')}
       data-f=""
       data-fk={props.fk}
       data-f-first={props.first ? '' : undefined}
@@ -437,12 +577,13 @@ export function Row(props: {
       onClick={props.onClick}
     >
       {props.icon ? <Icon name={props.icon} /> : null}
-      <div class="row-main">
-        <div class="row-label">{props.label}</div>
-        {props.sub ? <div class="row-sub">{props.sub}</div> : null}
+      <div class="list-main">
+        <div class="list-title">{props.label}</div>
+        {props.sub ? <div class={'list-sub' + (props.subClass ? ' ' + props.subClass : '')}>{props.sub}</div> : null}
       </div>
-      {props.end != null ? <div class="row-end">{props.end}</div> : null}
+      {props.end != null && props.end !== '' ? <div class="list-side">{props.end}</div> : null}
     </div>
+
   )
 }
 

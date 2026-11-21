@@ -3,6 +3,8 @@
 
 import { parseMode } from './reader/paging'
 import type { ReaderMode } from './reader/paging'
+import { DEFAULT_LOOK, sanitizeLook, sanitizeOverride } from './reader/reader-prefs'
+import type { ReaderLook } from './reader/reader-prefs'
 import { sanitizeEpubPrefs } from './books/epub-prefs'
 import type { EpubPrefs } from './books/epub-prefs'
 
@@ -47,36 +49,37 @@ export function saveProfile(id: string): void {
 
 // ---- reader ------------------------------------------------------------------------------
 
-export interface ReaderPrefs {
+export interface ReaderPrefs extends ReaderLook {
   /** Mode for series without their own choice. */
   defaultMode: ReaderMode
-  /** Pages fetched ahead of the current one. */
-  preload: number
-  /** Paged modes: fit the page to the screen, or to its width (scroll down long pages). */
-  fit: 'screen' | 'width'
   /** Double-page mode: the first page (cover) stands alone. */
   coverAlone: boolean
-  /** Show the page number at the bottom while reading. */
-  pageNumber: boolean
 }
 
-export const DEFAULT_READER_PREFS: ReaderPrefs = {
-  defaultMode: 'rtl',
-  preload: 4,
-  fit: 'screen',
+export const DEFAULT_READER_PREFS: ReaderPrefs = Object.assign({}, DEFAULT_LOOK, {
+  defaultMode: 'rtl' as ReaderMode,
   coverAlone: true,
-  pageNumber: true,
-}
+})
 
 export function loadReaderPrefs(): ReaderPrefs {
   const p = loadJson<Partial<ReaderPrefs>>('reader') || {}
-  const out: ReaderPrefs = Object.assign({}, DEFAULT_READER_PREFS, p)
-  out.defaultMode = parseMode(out.defaultMode) || DEFAULT_READER_PREFS.defaultMode
+  const out: ReaderPrefs = Object.assign({}, DEFAULT_READER_PREFS, sanitizeLook(p))
+  out.defaultMode = parseMode(p.defaultMode) || DEFAULT_READER_PREFS.defaultMode
+  out.coverAlone = typeof p.coverAlone === 'boolean' ? p.coverAlone : DEFAULT_READER_PREFS.coverAlone
   return out
 }
 
 export function saveReaderPrefs(p: ReaderPrefs): void {
   saveJson('reader', p)
+}
+
+/** Reader look settings changed for one series only (null = follows the global ones). */
+export function loadSeriesLook(seriesId: number): Partial<ReaderLook> | null {
+  return sanitizeOverride(loadJson<unknown>('reader.series.' + seriesId))
+}
+
+export function saveSeriesLook(seriesId: number, look: Partial<ReaderLook> | null): void {
+  saveJson('reader.series.' + seriesId, look)
 }
 
 /** The reading mode chosen for one series (Tachiyomi keeps it per series too). */
@@ -138,20 +141,41 @@ export function saveLanguages(langs: string[]): void {
 }
 
 export type LibrarySort = 'title' | 'unread' | 'lastRead' | 'added' | 'latest'
+export type LibraryMode = 'grid' | 'compact' | 'list'
+export type LibrarySize = 's' | 'm' | 'l'
 
 export interface LibraryView {
   sort: LibrarySort
   desc: boolean
   unreadOnly: boolean
   downloadedOnly: boolean
+  /** Some chapter was read. */
+  startedOnly: boolean
+  /** Publication status completed / finished. */
+  completedOnly: boolean
+  /** Has bookmarked chapters. */
+  bookmarkedOnly: boolean
   /** Index of the category tab last open. */
   tab: number
+  mode: LibraryMode
+  /** Cover size in the two grid modes. */
+  size: LibrarySize
 }
 
-export const DEFAULT_LIBRARY_VIEW: LibraryView = { sort: 'title', desc: false, unreadOnly: false, downloadedOnly: false, tab: 0 }
+export const DEFAULT_LIBRARY_VIEW: LibraryView = {
+  sort: 'title', desc: false, unreadOnly: false, downloadedOnly: false, startedOnly: false, completedOnly: false,
+  bookmarkedOnly: false, tab: 0, mode: 'grid', size: 'm',
+}
+
+export function sanitizeLibraryView(p: Partial<LibraryView> | null): LibraryView {
+  const v = Object.assign({}, DEFAULT_LIBRARY_VIEW, p || {})
+  if (v.mode !== 'grid' && v.mode !== 'compact' && v.mode !== 'list') v.mode = 'grid'
+  if (v.size !== 's' && v.size !== 'm' && v.size !== 'l') v.size = 'm'
+  return v
+}
 
 export function loadLibraryView(): LibraryView {
-  return Object.assign({}, DEFAULT_LIBRARY_VIEW, loadJson<Partial<LibraryView>>('library') || {})
+  return sanitizeLibraryView(loadJson<Partial<LibraryView>>('library'))
 }
 
 export function saveLibraryView(v: LibraryView): void {

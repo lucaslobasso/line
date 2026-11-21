@@ -9,25 +9,20 @@ import { chapterKey, nextUnread } from '../../offline/index-store'
 import { offlineIndex } from '../../offline/sync'
 import { isTizen } from '../../platform'
 import { MODE_LABEL, READER_MODES } from '../../reader/paging'
+import type { ReaderMode } from '../../reader/paging'
 import { loadSeriesMode, saveSeriesMode } from '../../store'
-import { ScreenFrame, useApp } from '../app'
+import { ScreenFrame, useApp, useKeys } from '../app'
 import {
-  Button, Cover, Header, Message, Row, Sheet, Spinner, Toggle, chapterLabel, errorText, joinDot, useAsync, useReactivated,
+  Button, Chip, Cover, Header, Icon, Message, Row, Sheet, Spinner, Toggle, chapterLabel, errorText, joinDot, useAsync, useFirstFocus,
+  useReactivated,
 } from '../components'
+import { continueChapter, filterChapters, selectionInfo, toggleAll, toggleSelected } from '../chapters'
+import type { ChapterFilter } from '../chapters'
 import { ChapterRow } from './items'
-
-type ChapterFilter = 'all' | 'unread' | 'bookmarked' | 'downloaded'
 
 const STATUS_LABEL: { [k: string]: string } = {
   ongoing: 'Ongoing', completed: 'Completed', licensed: 'Licensed', finished: 'Publishing finished',
   cancelled: 'Cancelled', hiatus: 'On hiatus', unknown: '',
-}
-
-/** The chapter to continue with: the oldest unread one, or the first. */
-export function continueChapter(chapters: Chapter[]): Chapter | null {
-  const asc = chapters.slice().sort((a, b) => a.sourceOrder - b.sourceOrder)
-  const unread = asc.filter((c) => !c.isRead)
-  return unread[0] || asc[0] || null
 }
 
 export function SeriesScreen(props: { active: boolean; id: number }) {
@@ -39,13 +34,34 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
   const [newestFirst, setNewestFirst] = useState(true)
   const [filter, setFilter] = useState<ChapterFilter>('all')
   const [menu, setMenu] = useState<Chapter | null>(null)
-  const [sheet, setSheet] = useState<'categories' | 'more' | null>(null)
+  const [sheet, setSheet] = useState<'categories' | 'more' | 'mode' | null>(null)
   const [expanded, setExpanded] = useState(false)
+  const [clamped, setClamped] = useState(false)
+  const descRef = useRef<HTMLDivElement>(null)
+  // null = not selecting; otherwise the chosen chapter ids.
+  const [selected, setSelected] = useState<number[] | null>(null)
   const [queued, setQueued] = useState<{ [id: number]: true }>({})
   const pollTimer = useRef(0)
   useOffline()
+  useFirstFocus(!!series && !!chapters, props.active)
+  // Back leaves select mode first.
+  useKeys((a) => {
+    if (a === 'back' && selected && !menu && !sheet) {
+      setSelected(null)
+      return true
+    }
+    return false
+  }, props.active && !!selected)
+
+  // Is the description longer than its three lines? (Measured while collapsed; kept once open.)
+  const desc = series ? series.description : ''
+  useEffect(() => {
+    const el = descRef.current
+    if (el && !expanded) setClamped(el.scrollHeight > el.clientHeight + 1)
+  }, [desc, expanded, !!series])
 
   const refresh = (details: boolean) => {
+
     setRefreshing(true)
     return manga.refreshSeries(props.id, details, true).then(
       (r) => { setSeries(r.series); setChapters(r.chapters) },
@@ -142,7 +158,7 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
     return (
       <ScreenFrame active={props.active}>
         <Header back title="Series" />
-        <Message text={error} first onRetry={() => { setError(''); refresh(true) }} />
+        <Message error text={error} first onRetry={() => { setError(''); refresh(true) }} />
       </ScreenFrame>
     )
   }
@@ -158,17 +174,21 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
   const all = chapters || []
   const resume = continueChapter(all)
   const started = all.some((c) => c.isRead || c.lastPageRead > 0)
-  const shown = all
-    .filter((c) => filter === 'all' || (filter === 'unread' && !c.isRead) || (filter === 'bookmarked' && c.isBookmarked) ||
-      (filter === 'downloaded' && c.isDownloaded))
-    .sort((a, b) => (newestFirst ? b.sourceOrder - a.sourceOrder : a.sourceOrder - b.sourceOrder))
+  const shown = filterChapters(all, filter, newestFirst)
+  const sel = selected || []
+  const info = selectionInfo(all, sel)
+  const selectedIds = all.filter((c) => sel.indexOf(c.id) >= 0).map((c) => c.id)
+  const bulk = (fn: (ids: number[]) => void) => {
+    fn(selectedIds)
+    setSelected(null)
+  }
   const unreadNotDownloaded = all.filter((c) => !c.isRead && !c.isDownloaded).map((c) => c.id)
 
   return (
     <ScreenFrame active={props.active}>
       <Header back title={series.title}>
         <Button class="btn-icon btn-ghost" icon="refresh" label="Refresh from source" onClick={() => refresh(true)} disabled={refreshing} />
-        <Button class="btn-icon btn-ghost" icon="more" label="More" onClick={() => setSheet('more')} />
+        <Button class="btn-icon btn-ghost" icon="more-vertical" label="More" onClick={() => setSheet('more')} />
       </Header>
       <div class="page series-page" data-vscroll="">
         <section class="series-hero">
@@ -183,35 +203,48 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
                   {started ? 'Resume ' + chapterLabel(resume).replace(/^Vol\.\S+\s+/, '') : 'Start reading'}
                 </Button>
               ) : null}
-              <Button icon={series.inLibrary ? 'heartFill' : 'heart'} class={series.inLibrary ? 'is-accent' : ''} onClick={toggleLibrary}>
+              <Button icon={series.inLibrary ? 'heart-filled' : 'heart'} class={series.inLibrary ? 'is-accent' : ''} first={!resume} onClick={toggleLibrary}>
                 {series.inLibrary ? 'In library' : 'Add to library'}
               </Button>
             </div>
           </div>
         </section>
         {series.description ? (
-          <div class={'series-desc' + (expanded ? ' is-open' : '')} data-f="" tabIndex={-1} onClick={() => setExpanded(!expanded)}>
-            {series.description}
+          <div class="series-about">
+            <div ref={descRef} class={'series-desc' + (expanded ? ' is-open' : '')}>{series.description}</div>
+            {clamped || expanded ? (
+              <button type="button" class="more-toggle" data-f="" tabIndex={-1} aria-expanded={expanded ? 'true' : 'false'}
+                onClick={() => setExpanded(!expanded)}>
+                <Icon name={expanded ? 'chevron-up' : 'chevron-down'} />
+                {expanded ? 'Show less' : 'Show more'}
+              </button>
+            ) : null}
           </div>
         ) : null}
         {series.genres.length ? (
-          <div class="genres">{series.genres.map((g) => <span class="genre" key={g}>{g}</span>)}</div>
+          <div class="genres">
+            {series.genres.map((g) => (
+              <button type="button" class="chip chip-outline genre" key={g} data-f="" tabIndex={-1} title={'Search all sources for ' + g}
+                onClick={() => nav.push({ name: 'search', query: g })}>{g}</button>
+            ))}
+          </div>
         ) : null}
 
         <div class="chapters-head">
-          <h3>{chapters ? all.length + ' chapters' : 'Chapters'}{refreshing ? <span class="spinner spinner-sm" /> : null}</h3>
+          <h3 class="section-title chapters-title">{chapters ? all.length + ' chapters' : 'Chapters'}{refreshing ? <span class="spinner spinner-sm" /> : null}</h3>
           <div class="chapters-tools">
             {(['all', 'unread', 'bookmarked', 'downloaded'] as ChapterFilter[]).map((f) => (
-              <Button key={f} class="btn-chip btn-sm" current={filter === f} onClick={() => setFilter(f)}>
+              <Chip key={f} current={filter === f} onClick={() => setFilter(f)}>
                 {f.charAt(0).toUpperCase() + f.slice(1)}
-              </Button>
+              </Chip>
             ))}
             <Button class="btn-sm btn-ghost" icon="sort" onClick={() => setNewestFirst(!newestFirst)}>
               {newestFirst ? 'Newest' : 'Oldest'}
             </Button>
+            {selected ? null : <Button class="btn-sm btn-ghost" icon="check-circle" onClick={() => setSelected([])}>Select</Button>}
           </div>
         </div>
-        {!chapters ? <Spinner /> : shown.length === 0 ? <Message text={all.length ? 'No chapters match.' : 'No chapters.'} /> : (
+        {!chapters ? <Spinner /> : shown.length === 0 ? <Message icon={all.length ? 'filter' : 'page'} text={all.length ? 'No chapters match.' : 'No chapters.'} /> : (
           <div class="list">
             {shown.map((c) => (
               <ChapterRow
@@ -220,6 +253,10 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
                 fk={'ch-' + c.id}
                 downloading={!!queued[c.id] || isDownloading(chapterKey(c.id))}
                 offline={offlineIndex.has(chapterKey(c.id))}
+                selecting={!!selected}
+                selected={sel.indexOf(c.id) >= 0}
+                onToggle={() => setSelected(toggleSelected(sel, c.id))}
+                onSelectStart={() => setSelected([c.id])}
                 onOpen={() => open(c)}
                 onMenu={() => setMenu(c)}
                 onDownload={() => download([c.id])}
@@ -229,48 +266,76 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
         )}
       </div>
 
+      {selected ? (
+        <div class="select-bar" role="toolbar" aria-label="Selected chapters">
+          <span class="select-count tnum">{info.count} selected</span>
+          <Button class="btn-sm btn-icon btn-ghost" icon="close" label="Done selecting" onClick={() => setSelected(null)} />
+          <Button class="btn-sm" icon="check-all" first onClick={() => setSelected(toggleAll(sel, shown.map((c) => c.id)))}>
+            {shown.length > 0 && shown.every((c) => sel.indexOf(c.id) >= 0) ? 'None' : 'All'}
+          </Button>
+          <Button class="btn-sm" icon="check" disabled={!info.anyUnread} onClick={() => bulk((ids) => patch(ids, { isRead: true }))}>Read</Button>
+          <Button class="btn-sm" icon="minus" disabled={!info.anyRead} onClick={() => bulk((ids) => patch(ids, { isRead: false }))}>Unread</Button>
+          <Button class="btn-sm" icon="download" disabled={!info.anyDownloadable}
+            onClick={() => bulk((ids) => download(all.filter((c) => ids.indexOf(c.id) >= 0 && !c.isDownloaded).map((c) => c.id)))}>Download</Button>
+          <Button class="btn-sm btn-danger" icon="trash" disabled={!info.anyDownloaded}
+            onClick={() => bulk((ids) => {
+              const del = all.filter((c) => ids.indexOf(c.id) >= 0 && c.isDownloaded).map((c) => c.id)
+              manga.deleteDownloads(del).then(() => { toast('Deleted ' + del.length + ' download' + (del.length > 1 ? 's' : '')); reloadChapters() }, (e) => toast(errorText(e)))
+            })}>Delete</Button>
+        </div>
+      ) : null}
+
       {menu ? (
         <Sheet title={chapterLabel(menu)} onClose={() => setMenu(null)}>
-          <Row first icon="check" label={menu.isRead ? 'Mark as unread' : 'Mark as read'}
-            onClick={() => { patch([menu.id], { isRead: !menu.isRead }); setMenu(null) }} />
-          <Row icon={menu.isBookmarked ? 'bookmarkFill' : 'bookmark'} label={menu.isBookmarked ? 'Remove bookmark' : 'Bookmark'}
-            onClick={() => { patch([menu.id], { isBookmarked: !menu.isBookmarked }); setMenu(null) }} />
-          <Row icon="checkAll" label="Mark previous as read"
-            onClick={() => {
-              const ids = all.filter((c) => c.sourceOrder < menu.sourceOrder && !c.isRead).map((c) => c.id)
-              patch(ids, { isRead: true })
-              setMenu(null)
-            }} />
-          {menu.isDownloaded
-            ? <Row icon="trash" danger label="Delete download" onClick={() => {
-              manga.deleteDownloads([menu.id]).then(reloadChapters, (e) => toast(errorText(e)))
-              setMenu(null)
-            }} />
-            : <Row icon="download" label="Download to server" onClick={() => { download([menu.id]); setMenu(null) }} />}
-          {offlineSupported() ? (offlineIndex.has(chapterKey(menu.id))
-            ? <Row icon="trash" danger label="Remove offline copy" onClick={() => { removeOffline(chapterKey(menu.id)).then(undefined, (e) => toast(errorText(e))); setMenu(null) }} />
-            : <Row icon="download" label="Download for offline" sub="Keep the pages on this device" onClick={() => { offlineDownload([menu]); setMenu(null) }} />) : null}
+          <div class="list list-menu">
+            <Row first icon="check-circle" label="Select" sub="Act on several chapters"
+              onClick={() => { setSelected([menu.id]); setMenu(null) }} />
+            <Row icon="check" label={menu.isRead ? 'Mark as unread' : 'Mark as read'}
+              onClick={() => { patch([menu.id], { isRead: !menu.isRead }); setMenu(null) }} />
+            <Row icon={menu.isBookmarked ? 'bookmark-filled' : 'bookmark'} label={menu.isBookmarked ? 'Remove bookmark' : 'Bookmark'}
+              onClick={() => { patch([menu.id], { isBookmarked: !menu.isBookmarked }); setMenu(null) }} />
+            <Row icon="check-all" label="Mark previous as read"
+              onClick={() => {
+                const ids = all.filter((c) => c.sourceOrder < menu.sourceOrder && !c.isRead).map((c) => c.id)
+                patch(ids, { isRead: true })
+                setMenu(null)
+              }} />
+            {menu.isDownloaded
+              ? <Row icon="trash" danger label="Delete download" onClick={() => {
+                manga.deleteDownloads([menu.id]).then(reloadChapters, (e) => toast(errorText(e)))
+                setMenu(null)
+              }} />
+              : <Row icon="download" label="Download to server" onClick={() => { download([menu.id]); setMenu(null) }} />}
+            {offlineSupported() ? (offlineIndex.has(chapterKey(menu.id))
+              ? <Row icon="trash" danger label="Remove offline copy" onClick={() => { removeOffline(chapterKey(menu.id)).then(undefined, (e) => toast(errorText(e))); setMenu(null) }} />
+              : <Row icon="download" label="Download for offline" sub="Keep the pages on this device" onClick={() => { offlineDownload([menu]); setMenu(null) }} />) : null}
+          </div>
         </Sheet>
       ) : null}
 
       {sheet === 'more' ? (
         <Sheet title={series.title} onClose={() => setSheet(null)}>
-          <Row first icon="download" label="Download unread chapters" sub={unreadNotDownloaded.length + ' chapters'}
-            onClick={() => { download(unreadNotDownloaded); setSheet(null) }} />
-          {offlineSupported() ? [5, 10, 25].map((n) => (
-            <Row key={n} icon="download" label={'Download next ' + n + ' unread for offline'}
-              sub={nextUnread(all, offlineIndex, n).length + ' chapters to fetch'}
-              onClick={() => { offlineDownload(nextUnread(all, offlineIndex, n)); setSheet(null) }} />
-          )) : null}
-          <Row icon="check" label="Mark all as read" onClick={() => { patch(all.filter((c) => !c.isRead).map((c) => c.id), { isRead: true }); setSheet(null) }} />
-          <Row icon="minus" label="Mark all as unread" onClick={() => { patch(all.filter((c) => c.isRead).map((c) => c.id), { isRead: false }); setSheet(null) }} />
-          {series.inLibrary ? <Row icon="library" label="Categories" onClick={() => setSheet('categories')} /> : null}
-          <ModeRow seriesId={series.id} />
-          {series.url && !isTizen
-            ? <Row icon="web" label="Open on the website" sub={series.url} onClick={() => { window.open(series.url, '_blank'); setSheet(null) }} />
-            : null}
+          <div class="list list-menu">
+            <Row first icon="download" label="Download unread chapters" sub={unreadNotDownloaded.length + ' chapters'}
+              onClick={() => { download(unreadNotDownloaded); setSheet(null) }} />
+            {offlineSupported() ? [5, 10, 25].map((n) => (
+              <Row key={n} icon="download" label={'Download next ' + n + ' unread for offline'}
+                sub={nextUnread(all, offlineIndex, n).length + ' chapters to fetch'}
+                onClick={() => { offlineDownload(nextUnread(all, offlineIndex, n)); setSheet(null) }} />
+            )) : null}
+            <Row icon="check" label="Mark all as read" onClick={() => { patch(all.filter((c) => !c.isRead).map((c) => c.id), { isRead: true }); setSheet(null) }} />
+            <Row icon="minus" label="Mark all as unread" onClick={() => { patch(all.filter((c) => c.isRead).map((c) => c.id), { isRead: false }); setSheet(null) }} />
+            {series.inLibrary ? <Row icon="library" label="Categories" onClick={() => setSheet('categories')} /> : null}
+            <ModeRow seriesId={series.id} onClick={() => setSheet('mode')} />
+            {series.url && !isTizen
+              ? <Row icon="external-link" label="Open on the website" sub={series.url} subClass="no-liga" onClick={() => { window.open(series.url, '_blank'); setSheet(null) }} />
+
+              : null}
+          </div>
         </Sheet>
       ) : null}
+
+      {sheet === 'mode' ? <ModeSheet seriesId={series.id} onBack={() => setSheet('more')} /> : null}
 
       {sheet === 'categories' ? (
         <CategorySheet series={series} onDone={(ids) => { setSeries(Object.assign({}, series, { categoryIds: ids })); setSheet(null) }}
@@ -280,19 +345,33 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
   )
 }
 
-/** The reading mode of this series (cycles; "Default" follows Settings). */
-function ModeRow(props: { seriesId: number }) {
+/** The reading mode of this series; opens ModeSheet ("Default" follows Settings). */
+function ModeRow(props: { seriesId: number; onClick: () => void }) {
   const { prefs } = useApp()
-  const [mode, setMode] = useState(() => loadSeriesMode(props.seriesId))
-  const order = [null].concat(READER_MODES as never[]) as (typeof mode)[]
+  const mode = loadSeriesMode(props.seriesId)
   return (
     <Row icon="layout" label="Reading mode"
       end={<span class="choice">{mode ? MODE_LABEL[mode] : 'Default (' + MODE_LABEL[prefs.defaultMode] + ')'}</span>}
-      onClick={() => {
-        const next = order[(order.indexOf(mode) + 1) % order.length]
-        saveSeriesMode(props.seriesId, next)
-        setMode(next)
-      }} />
+      onClick={props.onClick} />
+  )
+}
+
+function ModeSheet(props: { seriesId: number; onBack: () => void }) {
+  const { prefs } = useApp()
+  const [mode, setMode] = useState(() => loadSeriesMode(props.seriesId))
+  const pick = (m: ReaderMode | null) => {
+    saveSeriesMode(props.seriesId, m)
+    setMode(m)
+    props.onBack()
+  }
+  return (
+    <Sheet title="Reading mode" sub="For this series only" onClose={props.onBack}>
+      <Row first icon="layout" label={'Default (' + MODE_LABEL[prefs.defaultMode] + ')'} sub="Follows Settings"
+        current={!mode} end={!mode ? <Icon name="check" /> : ''} onClick={() => pick(null)} />
+      {READER_MODES.map((m) => (
+        <Row key={m} label={MODE_LABEL[m]} current={mode === m} end={mode === m ? <Icon name="check" /> : ''} onClick={() => pick(m)} />
+      ))}
+    </Sheet>
   )
 }
 

@@ -23,6 +23,7 @@ export function OfflineSection() {
   }
   return (
     <div>
+      <Row icon="download" label="Server downloads" sub="Chapters being fetched to the server" onClick={() => nav.push({ name: 'downloads' })} />
       {jobs.map((j) => (
         <Row key={j.key} label={j.title} sub={j.total ? 'Downloading ' + j.done + ' / ' + j.total : 'Preparing…'}
           end={<span class="spinner spinner-sm" />} onClick={() => cancelDownload(j.key)} />
@@ -30,7 +31,7 @@ export function OfflineSection() {
       {jobs.length ? <p class="hint">Select a download to cancel it.</p> : null}
       {entries.length === 0 && !jobs.length ? <p class="hint">Nothing downloaded. Use "Download for offline" on a chapter or a book.</p> : null}
       {entries.map((e) => (
-        <Row key={e.key} icon={e.kind === 'book' ? 'books' : 'library'} label={e.title}
+        <Row key={e.key} icon={e.kind === 'book' ? 'book' : 'library'} label={e.title}
           sub={(e.subtitle ? e.subtitle + ' · ' : '') + formatBytes(e.bytes)}
           end={<Button class="btn-icon btn-ghost" icon="trash" label="Remove from this device"
             onClick={() => { removeOffline(e.key).then(undefined, (er) => toast(errorText(er))) }} />}

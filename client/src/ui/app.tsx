@@ -1,5 +1,6 @@
-// App shell: server connection gate, the screen stack, the tab bar / side rail, and the single
-// place where key presses arrive (d-pad navigation via focus.ts).
+// App shell: server connection gate, the screen stack, the shell nav (transit-ui <Nav>: side rail
+// on wide screens and the TV, bottom bar on phones and portrait tablets), and the single place
+// where key presses arrive (d-pad navigation via focus.ts).
 
 import { createContext } from 'preact'
 import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -13,35 +14,45 @@ import { actionFor, exitApp, isTizen, registerRemoteKeys } from '../platform'
 import type { Action } from '../platform'
 import { MangaReader } from '../reader/MangaReader'
 import {
-  loadProfile, loadReaderPrefs, loadServer, saveProfile, saveReaderPrefs, saveServer,
+  loadJson, loadProfile, loadReaderPrefs, loadServer, saveJson, saveProfile, saveReaderPrefs, saveServer,
 } from '../store'
 import type { ReaderPrefs } from '../store'
 import { BookScreen } from '../books/BookScreen'
 import { MENU_EVENT, Toast } from './components'
-import { currentScope, ensureFocus, focusEl, focused, move, popScope, pushScope } from './focus'
-import { Icon } from './icons'
-import type { IconName } from './icons'
+import { currentScope, ensureFocus, focusEl, focused, focusFirst, isShown, move, popScope, pushScope } from './focus'
 import { LongPress } from './longpress'
 import { BooksScreen } from './screens/Books'
 import { BrowseScreen } from './screens/Browse'
 import { Connect } from './screens/Connect'
+import { DownloadsScreen } from './screens/Downloads'
 import { GlobalSearch } from './screens/GlobalSearch'
 import { HistoryScreen } from './screens/History'
 import { LibraryScreen } from './screens/Library'
 import { SeriesScreen } from './screens/Series'
 import { SettingsScreen } from './screens/Settings'
 import { SourceScreen } from './screens/Source'
-import { UpdatesScreen } from './screens/Updates'
+import { sanitizeUpdates, visibleUpdates } from './screens/list-hide'
+import type { UpdatesHidden } from './screens/list-hide'
+import { HIDDEN_KEY as UPDATES_HIDDEN_KEY, UpdatesScreen } from './screens/Updates'
+import { inShell, rememberMainFocus } from './transit/src/focus-shell'
+import { Nav as ShellNav } from './transit/src/Nav'
+import type { NavItem } from './transit/src/Nav'
+import markSvg from './transit/mark.svg?raw'
+import { installKeysMode } from './transit/src/keys-mode'
+import { TAB_ORDER, startTab } from './tabs'
+import type { Tab } from './tabs'
 
-export const VERSION = '0.1.0'
+export type { Tab }
 
-export type Tab = 'library' | 'updates' | 'history' | 'browse' | 'books' | 'settings'
+export { VERSION } from '../version'
 
 export type Route =
   | { name: 'tabs'; tab: Tab }
   | { name: 'series'; id: number }
   | { name: 'source'; id: string; query?: string; latest?: boolean }
   | { name: 'search'; query: string }
+  /** The server's download queue (opened from Updates and More > Offline). */
+  | { name: 'downloads' }
   | { name: 'reader'; seriesId: number; chapterId: number }
   /** A book from the Line companion. BookScreen (src/books/) picks the reader by format. */
   | { name: 'book'; id: string }
@@ -54,7 +65,7 @@ interface Entry {
 export interface Nav {
   push(route: Route): void
   replace(route: Route): void
-  /** Switches the bottom tab / rail section and drops everything above it. */
+  /** Switches the tab (rail / bottom bar) and drops everything above the root. */
   tab(tab: Tab): void
   back(): void
   current(): Route
@@ -127,7 +138,10 @@ const press = new LongPress(
 
 function onKeyDown(e: KeyboardEvent): void {
   const target = e.target as HTMLElement | null
-  if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return
+  // Text fields keep their keys; a range slider (the reader's page slider) takes the d-pad like
+  // any other control (its own useKeys handler turns Left / Right into page steps).
+  if (target && ((target.tagName === 'INPUT' && (target as HTMLInputElement).type !== 'range') ||
+    target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return
   const action = actionFor(e)
   if (!action) return
   document.documentElement.classList.add('keys')
@@ -184,15 +198,12 @@ function onContextMenu(e: MouseEvent): void {
   openMenuOf(el)
 }
 
-function onPointer(): void {
-  document.documentElement.classList.remove('keys')
-}
-
 // ---- screens ------------------------------------------------------------------------
 
 /**
  * One layer of the screen stack. Screens below the top one stay mounted but hidden, so going
- * back is instant and lands on the same item.
+ * back is instant and lands on the same item. The root is a base focus scope (`data-f-base`):
+ * the shell nav joins its d-pad candidates.
  */
 export function ScreenFrame(props: { active: boolean; class?: string; children: ComponentChildren }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -203,7 +214,10 @@ export function ScreenFrame(props: { active: boolean; class?: string; children: 
     const onFocusIn = (e: FocusEvent) => {
       const t = e.target as HTMLElement
       const holder = t && t.closest ? (t.closest('[data-f]') as HTMLElement | null) : null
-      if (holder) last.current = holder
+      if (holder) {
+        last.current = holder
+        rememberMainFocus(holder)
+      }
     }
     el.addEventListener('focusin', onFocusIn)
     return () => el.removeEventListener('focusin', onFocusIn)
@@ -212,70 +226,111 @@ export function ScreenFrame(props: { active: boolean; class?: string; children: 
     const el = ref.current
     if (!props.active || !el) return
     pushScope(el)
-    if (!(last.current && el.contains(last.current) && focusEl(last.current))) {
-      if (document.documentElement.classList.contains('keys')) ensureFocus()
+    // A tab switch made from the rail keeps focus on the rail.
+    if (!inShell(document.activeElement as HTMLElement | null)) {
+      if (!(last.current && el.contains(last.current) && focusEl(last.current))) {
+        if (document.documentElement.classList.contains('keys')) ensureFocus()
+      }
     }
     return () => {
       const f = focused()
-      if (f) last.current = f
+      if (f && el.contains(f)) last.current = f
       popScope(el)
     }
   }, [props.active])
   return (
-    <div ref={ref} class={'screen ' + (props.class || '') + (props.active ? '' : ' screen-hidden')}>
+    <div ref={ref} data-f-base="" class={'screen ' + (props.class || '') + (props.active ? '' : ' screen-hidden')}>
       {props.children}
     </div>
   )
 }
 
-const TABS: { tab: Tab; label: string; icon: IconName }[] = [
-  { tab: 'library', label: 'Library', icon: 'library' },
-  { tab: 'updates', label: 'Updates', icon: 'updates' },
-  { tab: 'history', label: 'History', icon: 'history' },
-  { tab: 'browse', label: 'Browse', icon: 'browse' },
-  { tab: 'books', label: 'Books', icon: 'books' },
-  { tab: 'settings', label: 'More', icon: 'gear' },
-]
+function navItems(newChapters: number, booksEnabled: boolean): NavItem[] {
+  return [
+    { id: 'library', label: 'Library', icon: 'library' },
+    { id: 'updates', label: 'Updates', icon: 'updates', badge: newChapters },
+    { id: 'history', label: 'History', icon: 'history' },
+    { id: 'browse', label: 'Browse', icon: 'browse' },
+    { id: 'books', label: 'Books', icon: 'book', hidden: !booksEnabled },
+  ]
+}
+const NAV_FOOT: NavItem[] = [{ id: 'settings', label: 'More', icon: 'settings' }]
 
-/** Bottom bar on a tablet in portrait, side rail on wider screens and the TV (CSS decides). */
-function TabBar(props: { current: Tab; onTab: (t: Tab) => void }) {
-  return (
-    <nav class="tabbar">
-      <div class="tabbar-brand">Line</div>
-      {TABS.map((t) => (
-        <button
-          key={t.tab}
-          type="button"
-          class={'tabbar-item' + (t.tab === props.current ? ' is-current' : '')}
-          data-f=""
-          data-fk={'tab-' + t.tab}
-          tabIndex={-1}
-          onClick={() => props.onTab(t.tab)}
-        >
-          <Icon name={t.icon} />
-          <span class="tabbar-label">{t.label}</span>
-        </button>
-      ))}
-    </nav>
-  )
+/** The tab whose nav item is lit: the ROOT of the stack, so it stays lit on pages opened from it. */
+export function tabOf(r: Route): Tab {
+  return r.name === 'tabs' ? r.tab : 'library'
 }
 
-function TabsRoot(props: { active: boolean; tab: Tab; onTab: (t: Tab) => void }) {
+/** Routes that take the whole screen: the nav hides (`.nav-off` on `.app-shell`). */
+export function isImmersive(r: Route): boolean {
+  return r.name === 'reader' || r.name === 'book'
+}
+
+/**
+ * The root screen. Every tab visited so far stays mounted, hidden with display:none (so its
+ * items drop out of the d-pad candidates), keeping scroll positions, filters and loaded data
+ * across tab switches.
+ */
+function TabsRoot(props: { active: boolean; tab: Tab }) {
   const t = props.tab
+  const [visited, setVisited] = useState<Tab[]>([t])
+  const seen = visited.indexOf(t) >= 0 ? visited : visited.concat([t])
+  useEffect(() => { if (seen !== visited) setVisited(seen) }, [t])
+  // Where focus last was in each tab, so coming back to a tab returns there.
+  const lastIn = useRef<{ [tab: string]: HTMLElement }>({})
+  const panes = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const box = panes.current
+    if (!box) return
+    const onFocusIn = (e: FocusEvent) => {
+      const el = e.target as HTMLElement
+      const holder = el && el.closest ? (el.closest('[data-f]') as HTMLElement | null) : null
+      const pane = el && el.closest ? (el.closest('.tab-pane') as HTMLElement | null) : null
+      if (holder && pane) lastIn.current[pane.getAttribute('data-tab') || ''] = holder
+    }
+    box.addEventListener('focusin', onFocusIn)
+    return () => box.removeEventListener('focusin', onFocusIn)
+  }, [])
+  useEffect(() => {
+    if (!props.active) return
+    const back = lastIn.current[t]
+    const usable = !!back && back.isConnected && isShown(back)
+    const f = focused()
+    // Switched from the rail: focus stays there, and Right returns to this tab's last element.
+    if (f && inShell(f)) {
+      if (usable) rememberMainFocus(back)
+      return
+    }
+    // Switched from inside the content (e.g. "Browse sources" on an empty library): focus sits
+    // on an element that is now hidden. Go to this tab's last element, else its start.
+    if (!document.documentElement.classList.contains('keys')) return
+    if (!f || !isShown(f)) {
+      if (!(usable && focusEl(back))) focusFirst()
+    }
+  }, [t])
+  const on = (id: Tab) => props.active && t === id
   return (
-    <ScreenFrame active={props.active} class="with-tabbar">
-      <TabBar current={t} onTab={props.onTab} />
-      <div class="tab-body">
-        {t === 'library' ? <LibraryScreen key="library" /> : null}
-        {t === 'updates' ? <UpdatesScreen key="updates" /> : null}
-        {t === 'history' ? <HistoryScreen key="history" active={props.active} /> : null}
-        {t === 'browse' ? <BrowseScreen key="browse" /> : null}
-        {t === 'books' ? <BooksScreen key="books" active={props.active} /> : null}
-        {t === 'settings' ? <SettingsScreen key="settings" /> : null}
+    <ScreenFrame active={props.active} class="tabs-root">
+      <div class="tab-panes" ref={panes}>
+      {TAB_ORDER.filter((id) => seen.indexOf(id) >= 0).map((id) => (
+        <div key={id} class={'tab-pane' + (id === t ? '' : ' tab-pane-hidden')} data-tab={id}>
+          {id === 'library' ? <LibraryScreen active={on(id)} />
+            : id === 'updates' ? <UpdatesScreen active={on(id)} />
+            : id === 'history' ? <HistoryScreen active={on(id)} />
+            : id === 'browse' ? <BrowseScreen />
+            : id === 'books' ? <BooksScreen active={on(id)} />
+            : <SettingsScreen active={on(id)} />}
+        </div>
+      ))}
       </div>
     </ScreenFrame>
+
   )
 }
+
+/** When the Updates tab was last opened (ms): its badge counts unread chapters fetched since. */
+const UPDATES_SEEN = 'updatesSeen'
+const WEEK = 7 * 86400000
 
 function Main(props: {
   server: string
@@ -289,7 +344,7 @@ function Main(props: {
   const [profile, setProfileState] = useState(loadProfile)
   const companion = useMemo(() => new CompanionApi(props.server, profile), [props.server, profile])
   const [prefs, setPrefsState] = useState(loadReaderPrefs)
-  const [stack, setStack] = useState<Entry[]>([{ key: 0, route: { name: 'tabs', tab: props.offlineOnly ? 'settings' : 'library' } }])
+  const [stack, setStack] = useState<Entry[]>([{ key: 0, route: { name: 'tabs', tab: props.offlineOnly ? 'settings' : startTab(location.search) } }])
   const stackRef = useRef(stack)
   const nextKey = useRef(1)
   const useHistory = !isTizen
@@ -313,6 +368,8 @@ function Main(props: {
       replace(route) {
         apply(stackRef.current.slice(0, -1).concat([entry(route)]))
       },
+      // The root keeps its key: TabsRoot is never remounted, so the other tabs keep their state.
+      // Tabs are not a back stack: switching replaces the root and pops what was above it.
       tab(tab) {
         const s = stackRef.current
         const extra = s.length - 1
@@ -379,6 +436,49 @@ function Main(props: {
   }
   useEffect(() => () => window.clearTimeout(toastTimer.current), [])
 
+  const current = tabOf(stack[0].route)
+
+  // Updates badge: unread chapters fetched since the Updates tab was last opened (one small
+  // query at start and every 15 minutes; opening the tab clears it).
+  const [newChapters, setNewChapters] = useState(0)
+  useEffect(() => {
+    if (props.offlineOnly) return
+    let live = true
+    const check = () => {
+      const seen = loadJson<number>(UPDATES_SEEN) || Date.now() - WEEK
+      manga.updates(100).then((items) => {
+        if (!live) return
+        // Not what Clear / Remove hid on the Updates tab (same logic as the list).
+        const hidden = sanitizeUpdates(loadJson<UpdatesHidden>(UPDATES_HIDDEN_KEY))
+        setNewChapters(visibleUpdates(items, hidden, 'unread').filter((it) => it.chapter.fetchedAt > seen).length)
+      }, () => undefined)
+    }
+    check()
+    const timer = window.setInterval(check, 15 * 60000)
+    return () => { live = false; window.clearInterval(timer) }
+  }, [manga, props.offlineOnly])
+  useEffect(() => {
+    if (current !== 'updates') return
+    saveJson(UPDATES_SEEN, Date.now())
+    setNewChapters(0)
+  }, [current])
+
+  const onTab = (id: string, info: { reselect: boolean }) => {
+    const s = stackRef.current
+    if (!info.reselect) {
+      nav.tab(id as Tab)
+      return
+    }
+    // The current tab again: back to its root, or to the top of its list when already there.
+    if (s.length > 1) {
+      nav.tab(id as Tab)
+      return
+    }
+    const pane = document.querySelector('.tab-pane[data-tab="' + id + '"]')
+    const lists = pane ? pane.querySelectorAll('[data-vscroll]') : []
+    for (let i = 0; i < lists.length; i++) (lists[i] as HTMLElement).scrollTop = 0
+  }
+
   const ctx: AppCtx = {
     manga,
     companion,
@@ -402,20 +502,32 @@ function Main(props: {
   const top = stack.length - 1
   return (
     <Ctx.Provider value={ctx}>
-      {stack.map((e, i) => {
-        const active = i === top
-        const r = e.route
-        switch (r.name) {
-          case 'tabs': return <TabsRoot key={e.key} active={active} tab={r.tab} onTab={(t) => nav.tab(t)} />
-          case 'series': return <SeriesScreen key={e.key} active={active} id={r.id} />
-          case 'source': return <SourceScreen key={e.key} active={active} id={r.id} query={r.query} latest={r.latest} />
-          case 'search': return <GlobalSearch key={e.key} active={active} query={r.query} />
-          case 'reader': return <MangaReader key={e.key} active={active} seriesId={r.seriesId} chapterId={r.chapterId} />
-          case 'book': return <BookScreen key={e.key} active={active} id={r.id} />
-          default: return null
-        }
-      })}
-      {toastMsg ? <Toast key={toastMsg.n} text={toastMsg.text} /> : null}
+      <div class={'app-shell' + (isImmersive(stack[top].route) ? ' nav-off' : '')}>
+        <ShellNav
+          brand={{ name: 'Line', markSvg }}
+          items={navItems(newChapters, props.booksEnabled)}
+          footerItems={NAV_FOOT}
+          current={current}
+          onSelect={onTab}
+        />
+        <div class="app-stage">
+          {stack.map((e, i) => {
+            const active = i === top
+            const r = e.route
+            switch (r.name) {
+              case 'tabs': return <TabsRoot key={e.key} active={active} tab={r.tab} />
+              case 'series': return <SeriesScreen key={e.key} active={active} id={r.id} />
+              case 'source': return <SourceScreen key={e.key} active={active} id={r.id} query={r.query} latest={r.latest} />
+              case 'downloads': return <DownloadsScreen key={e.key} active={active} />
+              case 'search': return <GlobalSearch key={e.key} active={active} query={r.query} />
+              case 'reader': return <MangaReader key={e.key} active={active} seriesId={r.seriesId} chapterId={r.chapterId} />
+              case 'book': return <BookScreen key={e.key} active={active} id={r.id} />
+              default: return null
+            }
+          })}
+        </div>
+        {toastMsg ? <Toast key={toastMsg.n} text={toastMsg.text} /> : null}
+      </div>
     </Ctx.Provider>
   )
 }
@@ -460,16 +572,15 @@ export function App() {
 
   useEffect(() => {
     registerRemoteKeys()
-    if (isTizen) document.documentElement.classList.add('tv', 'keys')
     document.addEventListener('keydown', onKeyDown)
     document.addEventListener('keyup', onKeyUp)
     document.addEventListener('contextmenu', onContextMenu)
-    document.addEventListener('pointerdown', onPointer)
+    const uninstallKeysMode = installKeysMode()
     return () => {
       document.removeEventListener('keydown', onKeyDown)
       document.removeEventListener('keyup', onKeyUp)
       document.removeEventListener('contextmenu', onContextMenu)
-      document.removeEventListener('pointerdown', onPointer)
+      uninstallKeysMode()
     }
   }, [])
 

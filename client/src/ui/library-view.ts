@@ -33,12 +33,38 @@ function compare(a: Series, b: Series, view: LibraryView): number {
   return view.desc ? -d : d
 }
 
+export type FilterKey = 'unreadOnly' | 'startedOnly' | 'completedOnly' | 'bookmarkedOnly' | 'downloadedOnly'
+
+export const FILTERS: { key: FilterKey; label: string }[] = [
+  { key: 'unreadOnly', label: 'Unread' },
+  { key: 'startedOnly', label: 'Started' },
+  { key: 'completedOnly', label: 'Completed' },
+  { key: 'bookmarkedOnly', label: 'Bookmarked' },
+  { key: 'downloadedOnly', label: 'Downloaded' },
+]
+
+/** How many filters are on (the badge on the filter button). */
+export function activeFilterCount(view: LibraryView): number {
+  return FILTERS.filter((f) => view[f.key]).length
+}
+
+export function matchesFilters(s: Series, view: LibraryView): boolean {
+  return (!view.unreadOnly || s.unreadCount > 0) &&
+    (!view.startedOnly || s.lastReadAt > 0) &&
+    (!view.completedOnly || s.status === 'completed' || s.status === 'finished') &&
+    (!view.bookmarkedOnly || s.bookmarkCount > 0) &&
+    (!view.downloadedOnly || s.downloadCount > 0)
+}
+
+/** Series with a chapter read and some left: the ones a "continue" button makes sense for. */
+export function canContinue(s: Series): boolean {
+  return s.lastReadAt > 0 && s.unreadCount > 0
+}
+
 export function applyView(series: Series[], view: LibraryView, query = ''): Series[] {
   const q = query.trim().toLowerCase()
   return series
-    .filter((s) => (!view.unreadOnly || s.unreadCount > 0) &&
-      (!view.downloadedOnly || s.downloadCount > 0) &&
-      (!q || s.title.toLowerCase().indexOf(q) >= 0))
+    .filter((s) => matchesFilters(s, view) && (!q || s.title.toLowerCase().indexOf(q) >= 0))
     .sort((a, b) => compare(a, b, view))
 }
 

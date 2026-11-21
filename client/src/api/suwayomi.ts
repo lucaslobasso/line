@@ -4,12 +4,12 @@
 
 import { joinUrl } from './server'
 import {
-  filterChanges, latestPerSeries, mapCategory, mapChapter, mapChaptersWithSeries, mapExtension, mapFilter,
+  filterChanges, latestPerSeries, mapDownloadStatus, mapCategory, mapChapter, mapChaptersWithSeries, mapExtension, mapFilter,
   mapPages, mapSeries, mapSource, mapStore,
 } from './suwayomi-map'
-import type { RawCategory, RawChapter, RawExtension, RawFilter, RawManga, RawSource, RawStore } from './suwayomi-map'
+import type { RawCategory, RawDownloadStatus, RawChapter, RawExtension, RawFilter, RawManga, RawSource, RawStore } from './suwayomi-map'
 import type {
-  BrowseKind, Category, Chapter, ChapterPatch, DownloadQueueItem, Extension, ExtensionStore, FilterValue,
+  BrowseKind, Category, Chapter, ChapterPatch, DownloadQueueItem, DownloadStatus, Extension, ExtensionStore, FilterValue,
   HistoryItem, LibraryUpdateProgress, MangaApi, Page, Series, Source, SourceFilter, SourcePage, UpdateItem,
 } from './types'
 
@@ -126,6 +126,28 @@ export class SuwayomiApi implements MangaApi {
     ).then((d) => mapCategory(d.createCategory.category))
   }
 
+  renameCategory(id: number, name: string): Promise<void> {
+    return this.gql(
+      'mutation($id: Int!, $n: String!) { updateCategory(input: { id: $id, patch: { name: $n } }) { category { id } } }',
+      { id, n: name },
+    ).then(() => undefined)
+  }
+
+  deleteCategory(id: number): Promise<void> {
+    return this.gql(
+      'mutation($id: Int!) { deleteCategory(input: { categoryId: $id }) { category { id } } }',
+      { id },
+    ).then(() => undefined)
+  }
+
+  /** Moves a category; `position` is 1-based among the user categories (Default is not counted). */
+  moveCategory(id: number, position: number): Promise<void> {
+    return this.gql(
+      'mutation($id: Int!, $p: Int!) { updateCategoryOrder(input: { id: $id, position: $p }) { categories { id } } }',
+      { id, p: position },
+    ).then(() => undefined)
+  }
+
   updates(limit: number, offset?: number): Promise<UpdateItem[]> {
     return this.gql<{ chapters: { nodes: RawChapter[] } }>(
       'query($first: Int, $offset: Int) { chapters(filter: { inLibrary: { equalTo: true } },' +
@@ -221,6 +243,35 @@ export class SuwayomiApi implements MangaApi {
       progress: q.progress,
       state: q.state.toLowerCase() as DownloadQueueItem['state'],
     })))
+  }
+
+  downloadStatus(): Promise<DownloadStatus> {
+    return this.gql<{ downloadStatus: RawDownloadStatus }>(
+      '{ downloadStatus { state queue { progress state tries chapter { id name chapterNumber mangaId manga { title thumbnailUrl } } } } }',
+    ).then((d) => mapDownloadStatus(d.downloadStatus))
+  }
+
+  setDownloaderRunning(running: boolean): Promise<void> {
+    return this.gql(running
+      ? 'mutation { startDownloader(input: {}) { clientMutationId } }'
+      : 'mutation { stopDownloader(input: {}) { clientMutationId } }').then(() => undefined)
+  }
+
+  dequeueDownloads(chapterIds: number[]): Promise<void> {
+    if (!chapterIds.length) return Promise.resolve()
+    return this.gql(
+      'mutation($ids: [Int!]!) { dequeueChapterDownloads(input: { ids: $ids }) { clientMutationId } }',
+      { ids: chapterIds },
+    ).then(() => undefined)
+  }
+
+  clearDownloadQueue(): Promise<void> {
+    return this.gql('mutation { clearDownloader(input: {}) { clientMutationId } }').then(() => undefined)
+  }
+
+  /** Suwayomi ignores a chapter that is still in the queue, so failed ones leave it first. */
+  retryDownloads(chapterIds: number[]): Promise<void> {
+    return this.dequeueDownloads(chapterIds).then(() => this.download(chapterIds))
   }
 
   // ---- sources + extensions -------------------------------------------------------------

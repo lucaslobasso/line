@@ -20,8 +20,17 @@ export const LINE_HEIGHTS = [1.2, 1.35, 1.5, 1.7, 1.9]
 export const THEMES: EpubTheme[] = ['dark', 'sepia', 'light']
 export const MARGINS: EpubMargin[] = ['narrow', 'normal', 'wide']
 
+/**
+ * Book text: transit-ui's --font-reading stack (a serif), never the UI's Fira Code. The book's own
+ * fonts still win where its CSS names them; this is the default for unstyled text. The value is
+ * written out because the EPUB renders in an iframe that does not see the app's CSS variables.
+ */
+export const READING_FONT =
+  'Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", "Noto Serif", "DejaVu Serif", "Times New Roman", serif'
+
+/** Page colours; dark matches the app (transit-ui --bg, Line accent for links). */
 export const THEME_COLORS: { [t in EpubTheme]: { bg: string; fg: string; link: string } } = {
-  dark: { bg: '#15171c', fg: '#d9dce3', link: '#8ab4ff' },
+  dark: { bg: '#0e1015', fg: '#d9dce3', link: '#7aa7ff' },
   sepia: { bg: '#f1e6cf', fg: '#4a3b26', link: '#8a5a1f' },
   light: { bg: '#ffffff', fg: '#1b1b1f', link: '#1a55c4' },
 }
@@ -62,7 +71,9 @@ export function epubRules(p: EpubPrefs): { [selector: string]: { [prop: string]:
     body: {
       background: c.bg + ' !important',
       color: c.fg + ' !important',
+      'font-family': READING_FONT,
       'line-height': String(p.lineHeight) + ' !important',
+
       'padding-left': pad + ' !important',
       'padding-right': pad + ' !important',
     },

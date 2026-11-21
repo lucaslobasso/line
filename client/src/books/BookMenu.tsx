@@ -2,7 +2,7 @@
 // reader-specific buttons. Styling lives in reader/reader.css (the manga reader's menu).
 
 import type { ComponentChildren } from 'preact'
-import { Button } from '../ui/components'
+import { Button, RangeSlider } from '../ui/components'
 
 export function BookMenu(props: {
   title: string
@@ -24,9 +24,9 @@ export function BookMenu(props: {
   return (
     <div class="reader-menu" onClick={props.onClose}>
       <div class="reader-top" onClick={(e) => e.stopPropagation()}>
-        <Button class="btn-icon btn-ghost" icon="back" label="Back" onClick={props.onBack} />
+        <Button class="btn-icon btn-ghost" icon="chevron-left" label="Back" onClick={props.onBack} />
         <div class="reader-titles">
-          <div class="reader-title">{props.title}</div>
+          <div class="reader-title no-liga">{props.title}</div>
           {props.subtitle ? <div class="reader-sub">{props.subtitle}</div> : null}
         </div>
         {props.actions}
@@ -34,17 +34,10 @@ export function BookMenu(props: {
       <div class="reader-bottom" onClick={(e) => e.stopPropagation()}>
         {props.bottomStart}
         <div class="reader-slider">
-          <span>{props.leftLabel}</span>
-          <input
-            type="range"
-            min={0}
-            max={Math.max(0, props.max)}
-            value={props.value}
-            tabIndex={-1}
-            dir={props.rtl ? 'rtl' : 'ltr'}
-            onInput={(e) => props.onSeek(Number((e.currentTarget as HTMLInputElement).value))}
-          />
-          <span>{props.rightLabel}</span>
+          <span class="reader-slider-label tnum">{props.rtl ? props.rightLabel : props.leftLabel}</span>
+          <RangeSlider label="Position" fk="reader-slider" value={props.value} max={props.max} rtl={props.rtl} onSeek={props.onSeek} />
+          <span class="reader-slider-label tnum">{props.rtl ? props.leftLabel : props.rightLabel}</span>
+
         </div>
       </div>
     </div>

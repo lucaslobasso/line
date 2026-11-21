@@ -12,7 +12,7 @@ import sourcesFx from './fixtures/sources.json'
 import updatesFx from './fixtures/updates.json'
 import {
   countChanged, defaultFilterValues, filterChanges, latestPerSeries, longToNumber, mapCategory, mapChapter,
-  mapChaptersWithSeries, mapExtension, mapFilter, mapPages, mapSeries, mapSource, mapStore,
+  mapChaptersWithSeries, mapDownloadStatus, mapExtension, mapFilter, mapPages, mapSeries, mapSource, mapStore,
 } from './suwayomi-map'
 import type { RawChapter, RawFilter, RawManga } from './suwayomi-map'
 import type { FilterValue, SourceFilter } from './types'
@@ -199,5 +199,23 @@ describe('filters', () => {
       { position: 0, textState: 'Azuma' },
       { position: 1, selectState: 1 },
     ])
+  })
+})
+
+describe('mapDownloadStatus', () => {
+  it('maps the queue, clamps progress and defaults unknown states', () => {
+    const s = mapDownloadStatus({
+      state: 'STOPPED',
+      queue: [
+        { progress: 1.4, state: 'DOWNLOADING', tries: 0, chapter: { id: 1, name: 'Ch 1', chapterNumber: 1, mangaId: 9, manga: { title: 'Berserk', thumbnailUrl: '/c.jpg' } } },
+        { progress: null, state: 'ERROR', tries: 2, chapter: { id: 2, name: 'Ch 2', chapterNumber: null, mangaId: 9 } },
+        { progress: 0.2, state: 'FINISHED', chapter: { id: 3, name: 'Ch 3', mangaId: 9 } },
+      ],
+    })
+    expect(s.running).toBe(false)
+    expect(s.items[0]).toMatchObject({ seriesTitle: 'Berserk', coverPath: '/c.jpg', progress: 1, state: 'downloading' })
+    expect(s.items[1]).toMatchObject({ chapterNumber: -1, state: 'error', tries: 2, progress: 0 })
+    expect(s.items[2].progress).toBe(1)
+    expect(mapDownloadStatus({ queue: [] }).running).toBe(true)
   })
 })

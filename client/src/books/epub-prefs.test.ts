@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_EPUB_PREFS, FONT_MAX, FONT_MIN, THEMES, clampFont, cycle, epubRules, percentFromLocation, sanitizeEpubPrefs, stepFont,
+  DEFAULT_EPUB_PREFS, FONT_MAX, FONT_MIN, READING_FONT, THEMES, clampFont, cycle, epubRules, percentFromLocation, sanitizeEpubPrefs, stepFont,
 } from './epub-prefs'
 
 describe('epub prefs', () => {
@@ -31,6 +31,14 @@ describe('epub prefs', () => {
     expect(r.body['line-height']).toBe('1.7 !important')
     expect(r.body.background).toContain('#f1e6cf')
   })
+
+  it('sets book text in the reading serif, never the UI font', () => {
+    const r = epubRules(DEFAULT_EPUB_PREFS)
+    expect(r.body['font-family']).toBe(READING_FONT)
+    expect(READING_FONT).toMatch(/serif$/)
+    expect(READING_FONT).not.toMatch(/Fira/)
+  })
+
 
   it('turns a location index into a percent', () => {
     expect(percentFromLocation(0, 101)).toBe(0)

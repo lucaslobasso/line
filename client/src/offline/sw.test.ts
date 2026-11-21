@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import source from '../../public/sw.js?raw'
+import { SW_BUILD_PLACEHOLDER, buildId, stampServiceWorker } from './sw-version'
 
 // public/sw.js is plain JS served as-is; load its pure helpers the way a worker would see them.
-const mod: { exports: { classify: (p: string, m: string, same: boolean, mode?: string) => string; parseRange: (h: string, n: number) => { start: number; end: number } | null } } = { exports: {} as never }
-new Function('module', source)(mod)
-const { classify, parseRange } = mod.exports
+interface SwExports {
+  classify: (p: string, m: string, same: boolean, mode?: string) => string
+  parseRange: (h: string, n: number) => { start: number; end: number } | null
+  staleCaches: (names: string[], current: string) => string[]
+  SHELL_CACHE: string
+}
+function load(src: string): SwExports {
+  const mod = { exports: {} as SwExports }
+  new Function('module', src)(mod)
+  return mod.exports
+}
+const { classify, parseRange, staleCaches } = load(source)
 
 describe('service worker routing', () => {
   it('serves downloaded manga pages, book pages, files and covers cache first', () => {
@@ -34,6 +44,27 @@ describe('service worker routing', () => {
     expect(classify('/', 'GET', true)).toBe('shell')
     expect(classify('/assets/index-abc.js', 'GET', true)).toBe('shell')
     expect(classify('/manifest.webmanifest', 'GET', true)).toBe('shell')
+  })
+})
+
+describe('service worker cache per build', () => {
+  it('names the shell cache after the build the build step stamps in', () => {
+    expect(source).toContain(SW_BUILD_PLACEHOLDER)
+    const built = load(stampServiceWorker(source, 'abc1234'))
+    expect(built.SHELL_CACHE).toBe('line-shell-abc1234')
+    expect(() => stampServiceWorker('var x = 1', 'abc')).toThrow()
+  })
+
+  it('purges older shell caches on activate, never the offline downloads', () => {
+    const names = ['line-shell-v1', 'line-shell-old0001', 'line-shell-new0002', 'line-offline', 'other-app']
+    expect(staleCaches(names, 'line-shell-new0002')).toEqual(['line-shell-v1', 'line-shell-old0001'])
+  })
+
+  it('derives a stable build id from the output file names', () => {
+    const a = buildId(['assets/index-AAA.js', 'index.html', 'assets/index-BBB.css'])
+    expect(a).toMatch(/^[0-9a-z]{7}$/)
+    expect(buildId(['index.html', 'assets/index-BBB.css', 'assets/index-AAA.js'])).toBe(a)
+    expect(buildId(['assets/index-AAC.js', 'index.html', 'assets/index-BBB.css'])).not.toBe(a)
   })
 })
 

@@ -40,6 +40,8 @@ docker run -d --name line -p 7337:7337 \
   -v /path/to/books:/books -v line-data:/data line:latest
 ```
 
+The image has no `.git`, so the build hash shown in Settings > About is `dev` unless you pass it: `--build-arg LINE_COMMIT=$(git rev-parse --short HEAD)`. In a compose file that is `build: { context: ..., dockerfile: docker/Dockerfile, args: { LINE_COMMIT: "${LINE_COMMIT:-}" } }` with `LINE_COMMIT` exported (or in `.env`) when you build.
+
 Open `http://<your-host>:7337`. Settings (environment of the Line container):
 
 | Variable | Default | Meaning |
@@ -114,7 +116,7 @@ npm test               # unit tests (Vitest)
 npm run build          # type check and web build into dist/
 npm run build:tizen    # TV build into dist-tizen/app/, with the Chromium 63 compatibility guard
 npm run package:tizen  # build, then sign into dist-tizen/Line.wgt (needs Tizen Studio)
-npm run icons          # regenerate the app, PWA and Tizen icons
+npm run transit:verify # check the vendored transit-ui copy (design system, icons) is unchanged
 ```
 
 Server (.NET 11 SDK, in `server/`): `dotnet test server/Line.slnx`. Windows client: `dotnet build windows/Line.Windows`.
