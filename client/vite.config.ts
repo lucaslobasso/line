@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
 import preact from '@preact/preset-vite'
+import { commitHash } from './build-info'
 import { buildId, stampServiceWorker } from './src/offline/sw-version'
 
 // Web build. Served by the Line server in production; `npm run dev` for local work.
@@ -35,7 +36,7 @@ function swVersion(): Plugin {
 export default defineConfig({
   plugins: [preact(), swVersion()],
   base: './',
-  define: { __TIZEN__: 'false' },
+  define: { __TIZEN__: 'false', __LINE_COMMIT__: JSON.stringify(commitHash()) },
   server: {
     port: 5173,
     // Loopback by default (no firewall prompt); `npm run dev -- --host` to test from a tablet.

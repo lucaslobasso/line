@@ -41,7 +41,7 @@ import type { Tab } from './tabs'
 
 export type { Tab }
 
-export const VERSION = '0.1.0'
+export { VERSION } from '../version'
 
 export type Route =
   | { name: 'tabs'; tab: Tab }
@@ -334,7 +334,7 @@ function TabsRoot(props: { active: boolean; tab: Tab }) {
             : id === 'history' ? <HistoryScreen active={on(id)} />
             : id === 'browse' ? <BrowseScreen />
             : id === 'books' ? <BooksScreen active={on(id)} />
-            : <SettingsScreen />}
+            : <SettingsScreen active={on(id)} />}
         </div>
       ))}
       </div>
