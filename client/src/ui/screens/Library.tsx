@@ -1,18 +1,33 @@
-// Library: categories as tabs, a grid of covers with unread badges, filter and sort.
+// Library: categories as tabs; cover grid, compact grid or list; filters, sort, and a continue
+// button for series in progress.
 
 import { useState } from 'preact/hooks'
 import type { Category, Series } from '../../api/types'
 import { loadLibraryView, saveLibraryView } from '../../store'
-import type { LibrarySort, LibraryView } from '../../store'
+import type { LibraryMode, LibrarySize, LibrarySort, LibraryView } from '../../store'
 import { useApp } from '../app'
 import {
-  Button, ChipTabs, CoverGrid, Header, Message, Row, SeriesCard, Sheet, Spinner, TextField, Toggle, errorText, useAsync,
-  useFirstFocus, useReactivated,
+  Button, Chip, ChipTabs, Header, Message, Row, Sheet, Spinner, TextField, Toggle, errorText, useAsync, useFirstFocus,
+  useReactivated,
 } from '../components'
-import { applyView, inCategory, libraryTabs, SORT_LABEL } from '../library-view'
+import { continueChapter } from '../chapters'
+import { LibraryCard, LibraryRow } from '../library-cards'
+import { activeFilterCount, applyView, FILTERS, inCategory, libraryTabs, SORT_LABEL } from '../library-view'
+import type { IconName } from '../components'
+
+const MODES: { mode: LibraryMode; label: string; icon: IconName }[] = [
+  { mode: 'grid', label: 'Grid', icon: 'grid' },
+  { mode: 'compact', label: 'Compact grid', icon: 'compact-grid' },
+  { mode: 'list', label: 'List', icon: 'list-view' },
+]
+const SIZES: { size: LibrarySize; label: string }[] = [
+  { size: 's', label: 'Small' },
+  { size: 'm', label: 'Medium' },
+  { size: 'l', label: 'Large' },
+]
 
 export function LibraryScreen(props: { active: boolean }) {
-  const { manga, nav } = useApp()
+  const { manga, nav, toast } = useApp()
   const data = useAsync(() => Promise.all([manga.categories(), manga.library()]), [manga])
   // The tab stays mounted: back from a series or another tab, refresh unread counts in place.
   useReactivated(props.active, data.reload)
@@ -27,6 +42,17 @@ export function LibraryScreen(props: { active: boolean }) {
     setViewState(v)
   }
 
+  const open = (s: Series) => nav.push({ name: 'series', id: s.id })
+  // Resume: the chapter list is fetched on demand (the library query has no chapters).
+  const resume = (s: Series) => {
+    manga.chapters(s.id).then((cs) => {
+      const c = continueChapter(cs)
+      if (c) nav.push({ name: 'reader', seriesId: s.id, chapterId: c.id })
+      else open(s)
+    }, (e) => toast(errorText(e)))
+  }
+
+  const filters = activeFilterCount(view)
   let body
   let tabs: Category[] = []
   if (data.data) {
@@ -34,6 +60,7 @@ export function LibraryScreen(props: { active: boolean }) {
     tabs = libraryTabs(cats, all)
     const tab = tabs[Math.min(view.tab, tabs.length - 1)]
     const shown = applyView(all.filter((s) => inCategory(s, tab)), view, query)
+    const filtered = filters > 0 || !!query.trim()
     body = all.length === 0
       ? (
         <Message icon="library" title="Your library is empty" text="Find series in Browse and add them.">
@@ -41,35 +68,46 @@ export function LibraryScreen(props: { active: boolean }) {
         </Message>
       )
       : shown.length === 0
-        ? <Message icon={view.unreadOnly || view.downloadedOnly || query.trim() ? 'filter' : 'library'}
-          text={view.unreadOnly || view.downloadedOnly || query.trim() ? 'Nothing here with these filters.' : 'No series in this category.'} />
-        : (
-          <CoverGrid>
-            {shown.map((s: Series, i: number) => (
-              <SeriesCard
-                key={s.id}
-                series={s}
-                first={i === 0}
-                badge={s.unreadCount}
-                badge2={s.downloadCount}
-                onSelect={() => nav.push({ name: 'series', id: s.id })}
-              />
-            ))}
-          </CoverGrid>
+        ? (
+          <Message icon={filtered ? 'filter' : 'library'} text={filtered ? 'Nothing here with these filters.' : 'No series in this category.'}>
+            {filters > 0 ? <Button first icon="close" onClick={() => setView(resetFilters(view))}>Clear filters</Button> : null}
+          </Message>
         )
+        : view.mode === 'list'
+          ? (
+            <div class="list">
+              {shown.map((s, i) => (
+                <LibraryRow key={s.id} series={s} first={i === 0} onOpen={() => open(s)} onContinue={() => resume(s)} />
+              ))}
+            </div>
+          )
+          : (
+            <div class={'grid size-' + view.size + (view.mode === 'compact' ? ' grid-compact' : '')}>
+              {shown.map((s, i) => (
+                <LibraryCard key={s.id} series={s} compact={view.mode === 'compact'} first={i === 0}
+                  onOpen={() => open(s)} onContinue={() => resume(s)} />
+              ))}
+            </div>
+          )
   } else if (data.error) {
     body = <Message error text={errorText(data.error)} onRetry={data.reload} first />
-
   } else {
     body = <Spinner />
   }
 
-  const filtered = view.unreadOnly || view.downloadedOnly
+  const nextMode = MODES[(MODES.findIndex((m) => m.mode === view.mode) + 1) % MODES.length]
+  const curMode = MODES.filter((m) => m.mode === view.mode)[0]
   return (
     <div class="tab-screen">
       <Header title="Library" subtitle={data.data ? data.data[1].length + ' series' : undefined}>
         <Button class="btn-icon btn-ghost" icon="search" label="Search library" onClick={() => setSearching(!searching)} />
-        <Button class={'btn-icon btn-ghost' + (filtered ? ' is-accent' : '')} icon="filter" label="Filter and sort" onClick={() => setSheet(true)} />
+        <Button class="btn-icon btn-ghost" icon={curMode.icon} label={curMode.label + ' (change display)'}
+          onClick={() => setView(Object.assign({}, view, { mode: nextMode.mode }))} />
+        <span class="btn-wrap">
+          <Button class={'btn-icon btn-ghost' + (filters ? ' is-accent' : '')} icon="filter"
+            label={filters ? 'Filter and sort, ' + filters + ' active' : 'Filter and sort'} onClick={() => setSheet(true)} />
+          {filters ? <span class="badge badge-accent btn-badge tnum">{filters}</span> : null}
+        </span>
         <Button class="btn-icon btn-ghost" icon="refresh" label="Reload" onClick={data.reload} />
       </Header>
       {searching ? (
@@ -94,15 +132,37 @@ export function LibraryScreen(props: { active: boolean }) {
   )
 }
 
+function resetFilters(v: LibraryView): LibraryView {
+  const patch: { [k: string]: boolean } = {}
+  FILTERS.forEach((f) => { patch[f.key] = false })
+  return Object.assign({}, v, patch)
+}
+
 function LibrarySheet(props: { view: LibraryView; setView: (v: LibraryView) => void; onClose: () => void }) {
   const v = props.view
   const set = (patch: Partial<LibraryView>) => props.setView(Object.assign({}, v, patch))
   const sorts = Object.keys(SORT_LABEL) as LibrarySort[]
+  const count = activeFilterCount(v)
   return (
-    <Sheet title="Filter and sort" onClose={props.onClose}>
+    <Sheet title="Filter and sort" sub={count ? count + ' filter' + (count > 1 ? 's' : '') + ' on' : undefined} onClose={props.onClose}>
+      <h3 class="sheet-section">Display</h3>
+      {MODES.map((m, i) => (
+        <Row key={m.mode} first={i === 0} icon={m.icon} label={m.label} current={v.mode === m.mode}
+          end={v.mode === m.mode ? 'On' : ''} onClick={() => set({ mode: m.mode })} />
+      ))}
+      {v.mode !== 'list' ? (
+        <div class="chip-line">
+          <span class="chip-line-label">Cover size</span>
+          {SIZES.map((z) => (
+            <Chip key={z.size} current={v.size === z.size} onClick={() => set({ size: z.size })}>{z.label}</Chip>
+          ))}
+        </div>
+      ) : null}
       <h3 class="sheet-section">Filter</h3>
-      <Row label="Unread" first end={<Toggle on={v.unreadOnly} />} onClick={() => set({ unreadOnly: !v.unreadOnly })} />
-      <Row label="Downloaded" end={<Toggle on={v.downloadedOnly} />} onClick={() => set({ downloadedOnly: !v.downloadedOnly })} />
+      {FILTERS.map((f) => (
+        <Row key={f.key} label={f.label} end={<Toggle on={v[f.key]} />} onClick={() => set({ [f.key]: !v[f.key] })} />
+      ))}
+      {count ? <Row icon="close" label="Clear filters" onClick={() => props.setView(resetFilters(v))} /> : null}
       <h3 class="sheet-section">Sort</h3>
       {sorts.map((s) => (
         <Row
