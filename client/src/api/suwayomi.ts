@@ -4,12 +4,12 @@
 
 import { joinUrl } from './server'
 import {
-  filterChanges, latestPerSeries, mapCategory, mapChapter, mapChaptersWithSeries, mapExtension, mapFilter,
+  filterChanges, latestPerSeries, mapDownloadStatus, mapCategory, mapChapter, mapChaptersWithSeries, mapExtension, mapFilter,
   mapPages, mapSeries, mapSource, mapStore,
 } from './suwayomi-map'
-import type { RawCategory, RawChapter, RawExtension, RawFilter, RawManga, RawSource, RawStore } from './suwayomi-map'
+import type { RawCategory, RawDownloadStatus, RawChapter, RawExtension, RawFilter, RawManga, RawSource, RawStore } from './suwayomi-map'
 import type {
-  BrowseKind, Category, Chapter, ChapterPatch, DownloadQueueItem, Extension, ExtensionStore, FilterValue,
+  BrowseKind, Category, Chapter, ChapterPatch, DownloadQueueItem, DownloadStatus, Extension, ExtensionStore, FilterValue,
   HistoryItem, LibraryUpdateProgress, MangaApi, Page, Series, Source, SourceFilter, SourcePage, UpdateItem,
 } from './types'
 
@@ -245,6 +245,35 @@ export class SuwayomiApi implements MangaApi {
 
   browse(sourceId: string, kind: BrowseKind, page: number, query?: string,
     filters?: SourceFilter[], values?: FilterValue[]): Promise<SourcePage> {
+  downloadStatus(): Promise<DownloadStatus> {
+    return this.gql<{ downloadStatus: RawDownloadStatus }>(
+      '{ downloadStatus { state queue { progress state tries chapter { id name chapterNumber mangaId manga { title thumbnailUrl } } } } }',
+    ).then((d) => mapDownloadStatus(d.downloadStatus))
+  }
+
+  setDownloaderRunning(running: boolean): Promise<void> {
+    return this.gql(running
+      ? 'mutation { startDownloader(input: {}) { clientMutationId } }'
+      : 'mutation { stopDownloader(input: {}) { clientMutationId } }').then(() => undefined)
+  }
+
+  dequeueDownloads(chapterIds: number[]): Promise<void> {
+    if (!chapterIds.length) return Promise.resolve()
+    return this.gql(
+      'mutation($ids: [Int!]!) { dequeueChapterDownloads(input: { ids: $ids }) { clientMutationId } }',
+      { ids: chapterIds },
+    ).then(() => undefined)
+  }
+
+  clearDownloadQueue(): Promise<void> {
+    return this.gql('mutation { clearDownloader(input: {}) { clientMutationId } }').then(() => undefined)
+  }
+
+  /** Suwayomi ignores a chapter that is still in the queue, so failed ones leave it first. */
+  retryDownloads(chapterIds: number[]): Promise<void> {
+    return this.dequeueDownloads(chapterIds).then(() => this.download(chapterIds))
+  }
+
     const changes = filters && values && kind === 'search' ? filterChanges(filters, values) : []
     return this.gql<{ fetchSourceManga: { hasNextPage: boolean; mangas: RawManga[] } }>(
       'mutation($s: LongString!, $t: FetchSourceMangaType!, $p: Int!, $q: String, $f: [FilterChangeInput!]) {' +

@@ -307,3 +307,14 @@ html.tv .series-cover { width: 18rem; }
 @supports (padding: env(safe-area-inset-top)) {
   .header { padding-top: calc(var(--s3) + env(safe-area-inset-top)); }
 }
+
+/* ---- downloads queue / history search (L3c, L3d) ---------------------------------------- */
+.queue-item .item-text { padding-right: var(--s2); }
+.queue-item .progress { margin-top: var(--s1); }
+.queue-failed { color: var(--danger); }
+.toolbar-search { padding-bottom: 0; }
+.toolbar-search .field { max-width: 40rem; }
+/* Header actions that drop their text on narrow screens (the icon and its title stay). */
+@media (max-width: 640px) {
+  .btn-collapse .btn-label { display: none; }
+}

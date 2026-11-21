@@ -6,6 +6,7 @@
 // uploadDate is in milliseconds, lastReadAt / fetchedAt / inLibraryAt are in seconds.
 
 import type {
+  DownloadStatus,
   Category, Chapter, ChapterWithSeries, ContentWarning, Extension, ExtensionStore, FilterValue, Page,
   SeriesStatus, Series, SortValue, Source, SourceFilter, TriState,
 } from './types'
@@ -354,4 +355,40 @@ export function filterChanges(filters: SourceFilter[], values: FilterValue[]): F
 /** How many filters differ from their defaults (the badge on the Filter button). */
 export function countChanged(filters: SourceFilter[], values: FilterValue[]): number {
   return filterChanges(filters, values).length
+}
+
+// ---- download queue -------------------------------------------------------------------
+
+export interface RawDownloadStatus {
+  state?: string
+  queue: {
+    progress?: number | null
+    state: string
+    tries?: number | null
+    chapter: { id: number; name: string; chapterNumber?: number | null; mangaId: number; manga?: { title: string; thumbnailUrl?: string | null } | null }
+  }[]
+}
+
+const DOWNLOAD_STATES = ['queued', 'downloading', 'finished', 'error']
+
+export function mapDownloadStatus(r: RawDownloadStatus): DownloadStatus {
+  return {
+    running: (r.state || '').toUpperCase() !== 'STOPPED',
+    items: r.queue.map((q) => {
+      const state = q.state.toLowerCase()
+      const p = typeof q.progress === 'number' && isFinite(q.progress) ? Math.max(0, Math.min(1, q.progress)) : 0
+      const n = q.chapter.chapterNumber
+      return {
+        chapterId: q.chapter.id,
+        seriesId: q.chapter.mangaId,
+        seriesTitle: q.chapter.manga ? q.chapter.manga.title : '',
+        coverPath: (q.chapter.manga && q.chapter.manga.thumbnailUrl) || '',
+        chapterName: q.chapter.name,
+        chapterNumber: typeof n === 'number' ? n : -1,
+        progress: state === 'finished' ? 1 : p,
+        state: (DOWNLOAD_STATES.indexOf(state) >= 0 ? state : 'queued') as DownloadStatus['items'][number]['state'],
+        tries: q.tries && q.tries > 0 ? q.tries : 0,
+      }
+    }),
+  }
 }

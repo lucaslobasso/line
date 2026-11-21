@@ -161,6 +161,28 @@ export interface DownloadQueueItem {
   state: 'queued' | 'downloading' | 'finished' | 'error'
 }
 
+/** One chapter in Suwayomi's download queue, with what the queue screen shows. */
+export interface DownloadItem {
+  chapterId: number
+  seriesId: number
+  seriesTitle: string
+  coverPath: string
+  chapterName: string
+  /** -1 when the source gave no number. */
+  chapterNumber: number
+  /** 0..1 */
+  progress: number
+  state: DownloadQueueItem['state']
+  /** Failed attempts so far. */
+  tries: number
+}
+
+export interface DownloadStatus {
+  /** The downloader is running (false = paused). */
+  running: boolean
+  items: DownloadItem[]
+}
+
 /** Everything the manga screens need. Implemented by SuwayomiApi (suwayomi.ts). */
 export interface MangaApi {
   /** A full URL for a Suwayomi-relative path (cover, page, icon). `width` downsizes on TV. */
@@ -193,6 +215,16 @@ export interface MangaApi {
   // sources + extensions
   sources(): Promise<Source[]>
   source(id: string): Promise<Source>
+  /** The queue with titles and covers (Downloads screen). */
+  downloadStatus(): Promise<DownloadStatus>
+  /** Starts (true) or pauses (false) the server's downloader. */
+  setDownloaderRunning(running: boolean): Promise<void>
+  /** Takes chapters out of the queue (cancels them, or drops finished / failed ones). */
+  dequeueDownloads(chapterIds: number[]): Promise<void>
+  /** Empties the whole queue. */
+  clearDownloadQueue(): Promise<void>
+  /** Queues failed chapters again. */
+  retryDownloads(chapterIds: number[]): Promise<void>
   sourceFilters(id: string): Promise<SourceFilter[]>
   browse(sourceId: string, kind: BrowseKind, page: number, query?: string,
     filters?: SourceFilter[], values?: FilterValue[]): Promise<SourcePage>

@@ -23,6 +23,7 @@ export function OfflineSection() {
   }
   return (
     <div>
+      <Row icon="download" label="Server downloads" sub="Chapters being fetched to the server" onClick={() => nav.push({ name: 'downloads' })} />
       {jobs.map((j) => (
         <Row key={j.key} label={j.title} sub={j.total ? 'Downloading ' + j.done + ' / ' + j.total : 'Preparing…'}
           end={<span class="spinner spinner-sm" />} onClick={() => cancelDownload(j.key)} />

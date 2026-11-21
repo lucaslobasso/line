@@ -24,6 +24,7 @@ import { LongPress } from './longpress'
 import { BooksScreen } from './screens/Books'
 import { BrowseScreen } from './screens/Browse'
 import { Connect } from './screens/Connect'
+import { DownloadsScreen } from './screens/Downloads'
 import { GlobalSearch } from './screens/GlobalSearch'
 import { HistoryScreen } from './screens/History'
 import { LibraryScreen } from './screens/Library'
@@ -47,6 +48,8 @@ export type Route =
   | { name: 'series'; id: number }
   | { name: 'source'; id: string; query?: string; latest?: boolean }
   | { name: 'search'; query: string }
+  /** The server's download queue (opened from Updates and More > Offline). */
+  | { name: 'downloads' }
   | { name: 'reader'; seriesId: number; chapterId: number }
   /** A book from the Line companion. BookScreen (src/books/) picks the reader by format. */
   | { name: 'book'; id: string }
@@ -527,6 +530,7 @@ function Main(props: {
               case 'tabs': return <TabsRoot key={e.key} active={active} tab={r.tab} />
               case 'series': return <SeriesScreen key={e.key} active={active} id={r.id} />
               case 'source': return <SourceScreen key={e.key} active={active} id={r.id} query={r.query} latest={r.latest} />
+              case 'downloads': return <DownloadsScreen key={e.key} active={active} />
               case 'search': return <GlobalSearch key={e.key} active={active} query={r.query} />
               case 'reader': return <MangaReader key={e.key} active={active} seriesId={r.seriesId} chapterId={r.chapterId} />
               case 'book': return <BookScreen key={e.key} active={active} id={r.id} />

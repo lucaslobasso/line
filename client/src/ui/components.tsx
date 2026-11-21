@@ -501,7 +501,7 @@ let openSheets = 0
  * own stacking context below the rail / tab bar (z-index --z-rail). While a sheet is open the
  * stage is lifted to --z-sheet (html.sheet-open, styles.css) so the backdrop covers the nav too.
  */
-function sheetOpened(delta: number): void {
+export function sheetOpened(delta: number): void {
   openSheets = Math.max(0, openSheets + delta)
   if (openSheets) document.documentElement.classList.add('sheet-open')
   else document.documentElement.classList.remove('sheet-open')
