@@ -31,11 +31,14 @@ import { LibraryScreen } from './screens/Library'
 import { SeriesScreen } from './screens/Series'
 import { SettingsScreen } from './screens/Settings'
 import { SourceScreen } from './screens/Source'
-import { UpdatesScreen } from './screens/Updates'
+import { sanitizeUpdates, visibleUpdates } from './screens/list-hide'
+import type { UpdatesHidden } from './screens/list-hide'
+import { HIDDEN_KEY as UPDATES_HIDDEN_KEY, UpdatesScreen } from './screens/Updates'
 import { inShell, rememberMainFocus } from './transit/src/focus-shell'
 import { Nav as ShellNav } from './transit/src/Nav'
 import type { NavItem } from './transit/src/Nav'
-import markSvg from '../../public/mark.svg?raw'
+import markSvg from './transit/mark.svg?raw'
+import { installKeysMode } from './transit/src/keys-mode'
 import { TAB_ORDER, startTab } from './tabs'
 import type { Tab } from './tabs'
 
@@ -193,24 +196,6 @@ function onContextMenu(e: MouseEvent): void {
   e.preventDefault()
   focusEl(el)
   openMenuOf(el)
-}
-
-/**
- * Focus (and the ring the design system draws for it) belongs to the d-pad and the keyboard. A
- * pointer press lets go of whatever holds focus, and pressing a `data-f` element does not focus
- * it (onMouseDown); text inputs and sliders still take focus.
- */
-function onPointer(e: Event): void {
-  document.documentElement.classList.remove('keys')
-  const t = e.target as Node | null
-  const a = document.activeElement as HTMLElement | null
-  if (a && a !== document.body && a.blur && !(t && a.contains(t))) a.blur()
-}
-
-function onMouseDown(e: MouseEvent): void {
-  const t = e.target as HTMLElement | null
-  if (!t || !t.closest || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return
-  if (t.closest('[data-f]')) e.preventDefault()
 }
 
 // ---- screens ------------------------------------------------------------------------
@@ -462,7 +447,10 @@ function Main(props: {
     const check = () => {
       const seen = loadJson<number>(UPDATES_SEEN) || Date.now() - WEEK
       manga.updates(100).then((items) => {
-        if (live) setNewChapters(items.filter((it) => !it.chapter.isRead && it.chapter.fetchedAt > seen).length)
+        if (!live) return
+        // Not what Clear / Remove hid on the Updates tab (same logic as the list).
+        const hidden = sanitizeUpdates(loadJson<UpdatesHidden>(UPDATES_HIDDEN_KEY))
+        setNewChapters(visibleUpdates(items, hidden, 'unread').filter((it) => it.chapter.fetchedAt > seen).length)
       }, () => undefined)
     }
     check()
@@ -587,14 +575,12 @@ export function App() {
     document.addEventListener('keydown', onKeyDown)
     document.addEventListener('keyup', onKeyUp)
     document.addEventListener('contextmenu', onContextMenu)
-    document.addEventListener('pointerdown', onPointer)
-    document.addEventListener('mousedown', onMouseDown, true)
+    const uninstallKeysMode = installKeysMode()
     return () => {
       document.removeEventListener('keydown', onKeyDown)
       document.removeEventListener('keyup', onKeyUp)
       document.removeEventListener('contextmenu', onContextMenu)
-      document.removeEventListener('pointerdown', onPointer)
-      document.removeEventListener('mousedown', onMouseDown, true)
+      uninstallKeysMode()
     }
   }, [])
 

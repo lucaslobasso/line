@@ -498,8 +498,8 @@ let openSheets = 0
 
 /**
  * Sheets render inside their screen, and the screens sit in `.app-stage`, a fixed box and so its
- * own stacking context below the rail / tab bar (z-index --z-rail). While a sheet is open the
- * stage is lifted to --z-sheet (html.sheet-open, styles.css) so the backdrop covers the nav too.
+ * own stacking context below the rail / tab bar. While a sheet or dialog is open `html.sheet-open`
+ * is set (classList) and transit-ui's nav.css lifts the stage to --z-sheet.
  */
 export function sheetOpened(delta: number): void {
   openSheets = Math.max(0, openSheets + delta)

@@ -12,7 +12,7 @@ import { ChapterItem } from './items'
 import { clearUpdates, removeUpdate, sanitizeUpdates, visibleUpdates } from './list-hide'
 import type { UpdatesFilter, UpdatesHidden } from './list-hide'
 
-const HIDDEN_KEY = 'updates.hidden'
+export const HIDDEN_KEY = 'updates.hidden'
 
 const PAGE = 120
 
@@ -126,16 +126,18 @@ export function UpdatesScreen(props: { active: boolean }) {
       </div>
       {menu ? (
         <Sheet title={chapterLabel(menu.chapter)} onClose={() => setMenu(null)}>
-          <Row first label={menu.chapter.isRead ? 'Mark as unread' : 'Mark as read'} icon="check"
-            onClick={() => { setRead(menu, !menu.chapter.isRead); setMenu(null) }} />
-          {!menu.chapter.isDownloaded ? (
-            <Row label="Download to the server" icon="download"
-              onClick={() => { const m = menu; setMenu(null); manga.download([m.chapter.id]).then(() => { toast('Queued for download on the server'); loadQueued() }, (e) => toast(errorText(e))) }} />
-          ) : null}
-          <Row label="Remove from this list" icon="close"
-            onClick={() => { setHidden(removeUpdate(hidden, menu.chapter.id)); setMenu(null) }} />
-          <Row label={'Open ' + menu.series.title} icon="library"
-            onClick={() => { setMenu(null); nav.push({ name: 'series', id: menu.series.id }) }} />
+          <div class="list list-menu">
+            <Row first label={menu.chapter.isRead ? 'Mark as unread' : 'Mark as read'} icon="check"
+              onClick={() => { setRead(menu, !menu.chapter.isRead); setMenu(null) }} />
+            {!menu.chapter.isDownloaded ? (
+              <Row label="Download to the server" icon="download"
+                onClick={() => { const m = menu; setMenu(null); manga.download([m.chapter.id]).then(() => { toast('Queued for download on the server'); loadQueued() }, (e) => toast(errorText(e))) }} />
+            ) : null}
+            <Row label="Remove from this list" icon="close"
+              onClick={() => { setHidden(removeUpdate(hidden, menu.chapter.id)); setMenu(null) }} />
+            <Row label={'Open ' + menu.series.title} icon="library"
+              onClick={() => { setMenu(null); nav.push({ name: 'series', id: menu.series.id }) }} />
+          </div>
         </Sheet>
       ) : null}
     </div>

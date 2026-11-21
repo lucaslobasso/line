@@ -287,47 +287,51 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
 
       {menu ? (
         <Sheet title={chapterLabel(menu)} onClose={() => setMenu(null)}>
-          <Row first icon="check-circle" label="Select" sub="Act on several chapters"
-            onClick={() => { setSelected([menu.id]); setMenu(null) }} />
-          <Row icon="check" label={menu.isRead ? 'Mark as unread' : 'Mark as read'}
-            onClick={() => { patch([menu.id], { isRead: !menu.isRead }); setMenu(null) }} />
-          <Row icon={menu.isBookmarked ? 'bookmark-filled' : 'bookmark'} label={menu.isBookmarked ? 'Remove bookmark' : 'Bookmark'}
-            onClick={() => { patch([menu.id], { isBookmarked: !menu.isBookmarked }); setMenu(null) }} />
-          <Row icon="check-all" label="Mark previous as read"
-            onClick={() => {
-              const ids = all.filter((c) => c.sourceOrder < menu.sourceOrder && !c.isRead).map((c) => c.id)
-              patch(ids, { isRead: true })
-              setMenu(null)
-            }} />
-          {menu.isDownloaded
-            ? <Row icon="trash" danger label="Delete download" onClick={() => {
-              manga.deleteDownloads([menu.id]).then(reloadChapters, (e) => toast(errorText(e)))
-              setMenu(null)
-            }} />
-            : <Row icon="download" label="Download to server" onClick={() => { download([menu.id]); setMenu(null) }} />}
-          {offlineSupported() ? (offlineIndex.has(chapterKey(menu.id))
-            ? <Row icon="trash" danger label="Remove offline copy" onClick={() => { removeOffline(chapterKey(menu.id)).then(undefined, (e) => toast(errorText(e))); setMenu(null) }} />
-            : <Row icon="download" label="Download for offline" sub="Keep the pages on this device" onClick={() => { offlineDownload([menu]); setMenu(null) }} />) : null}
+          <div class="list list-menu">
+            <Row first icon="check-circle" label="Select" sub="Act on several chapters"
+              onClick={() => { setSelected([menu.id]); setMenu(null) }} />
+            <Row icon="check" label={menu.isRead ? 'Mark as unread' : 'Mark as read'}
+              onClick={() => { patch([menu.id], { isRead: !menu.isRead }); setMenu(null) }} />
+            <Row icon={menu.isBookmarked ? 'bookmark-filled' : 'bookmark'} label={menu.isBookmarked ? 'Remove bookmark' : 'Bookmark'}
+              onClick={() => { patch([menu.id], { isBookmarked: !menu.isBookmarked }); setMenu(null) }} />
+            <Row icon="check-all" label="Mark previous as read"
+              onClick={() => {
+                const ids = all.filter((c) => c.sourceOrder < menu.sourceOrder && !c.isRead).map((c) => c.id)
+                patch(ids, { isRead: true })
+                setMenu(null)
+              }} />
+            {menu.isDownloaded
+              ? <Row icon="trash" danger label="Delete download" onClick={() => {
+                manga.deleteDownloads([menu.id]).then(reloadChapters, (e) => toast(errorText(e)))
+                setMenu(null)
+              }} />
+              : <Row icon="download" label="Download to server" onClick={() => { download([menu.id]); setMenu(null) }} />}
+            {offlineSupported() ? (offlineIndex.has(chapterKey(menu.id))
+              ? <Row icon="trash" danger label="Remove offline copy" onClick={() => { removeOffline(chapterKey(menu.id)).then(undefined, (e) => toast(errorText(e))); setMenu(null) }} />
+              : <Row icon="download" label="Download for offline" sub="Keep the pages on this device" onClick={() => { offlineDownload([menu]); setMenu(null) }} />) : null}
+          </div>
         </Sheet>
       ) : null}
 
       {sheet === 'more' ? (
         <Sheet title={series.title} onClose={() => setSheet(null)}>
-          <Row first icon="download" label="Download unread chapters" sub={unreadNotDownloaded.length + ' chapters'}
-            onClick={() => { download(unreadNotDownloaded); setSheet(null) }} />
-          {offlineSupported() ? [5, 10, 25].map((n) => (
-            <Row key={n} icon="download" label={'Download next ' + n + ' unread for offline'}
-              sub={nextUnread(all, offlineIndex, n).length + ' chapters to fetch'}
-              onClick={() => { offlineDownload(nextUnread(all, offlineIndex, n)); setSheet(null) }} />
-          )) : null}
-          <Row icon="check" label="Mark all as read" onClick={() => { patch(all.filter((c) => !c.isRead).map((c) => c.id), { isRead: true }); setSheet(null) }} />
-          <Row icon="minus" label="Mark all as unread" onClick={() => { patch(all.filter((c) => c.isRead).map((c) => c.id), { isRead: false }); setSheet(null) }} />
-          {series.inLibrary ? <Row icon="library" label="Categories" onClick={() => setSheet('categories')} /> : null}
-          <ModeRow seriesId={series.id} onClick={() => setSheet('mode')} />
-          {series.url && !isTizen
-            ? <Row icon="external-link" label="Open on the website" sub={series.url} subClass="no-liga" onClick={() => { window.open(series.url, '_blank'); setSheet(null) }} />
+          <div class="list list-menu">
+            <Row first icon="download" label="Download unread chapters" sub={unreadNotDownloaded.length + ' chapters'}
+              onClick={() => { download(unreadNotDownloaded); setSheet(null) }} />
+            {offlineSupported() ? [5, 10, 25].map((n) => (
+              <Row key={n} icon="download" label={'Download next ' + n + ' unread for offline'}
+                sub={nextUnread(all, offlineIndex, n).length + ' chapters to fetch'}
+                onClick={() => { offlineDownload(nextUnread(all, offlineIndex, n)); setSheet(null) }} />
+            )) : null}
+            <Row icon="check" label="Mark all as read" onClick={() => { patch(all.filter((c) => !c.isRead).map((c) => c.id), { isRead: true }); setSheet(null) }} />
+            <Row icon="minus" label="Mark all as unread" onClick={() => { patch(all.filter((c) => c.isRead).map((c) => c.id), { isRead: false }); setSheet(null) }} />
+            {series.inLibrary ? <Row icon="library" label="Categories" onClick={() => setSheet('categories')} /> : null}
+            <ModeRow seriesId={series.id} onClick={() => setSheet('mode')} />
+            {series.url && !isTizen
+              ? <Row icon="external-link" label="Open on the website" sub={series.url} subClass="no-liga" onClick={() => { window.open(series.url, '_blank'); setSheet(null) }} />
 
-            : null}
+              : null}
+          </div>
         </Sheet>
       ) : null}
 

@@ -4,7 +4,7 @@
 // through focus-shell.ts: from a base screen scope (ScreenFrame, `data-f-base`) Left / Down
 // enters the rail / tab bar on the current tab, and Right / Up returns to the content.
 
-import { inReach, isBaseScope, rememberMainFocus, shellMove } from './transit/src/focus-shell'
+import { beyond, closestWith, GROUP_ATTR, inReach, inShell, isBaseScope, rememberMainFocus, returnTarget, shellMove } from './transit/src/focus-shell'
 
 export type Dir = 'left' | 'right' | 'up' | 'down'
 
@@ -162,5 +162,11 @@ export function move(dir: Dir): boolean {
   const from = focused()
   if (!from) return focusFirst()
   const next = shellMove(from, dir, scope, isBaseScope(scope), pickNext)
+  if (next && inShell(from) && !inShell(next) && !returnTarget(from, dir, scope)) {
+    // Leaving the nav into a tab nothing was focused in yet: its starting point, not whatever is level.
+    const group = closestWith(from, GROUP_ATTR)
+    const first = group ? shownIn(scope, '[data-f-first]')[0] : null
+    if (group && first && beyond(group.getBoundingClientRect(), first.getBoundingClientRect(), dir)) return focusEl(first)
+  }
   return next ? focusEl(next) : false
 }

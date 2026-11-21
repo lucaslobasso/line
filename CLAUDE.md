@@ -37,6 +37,8 @@ extension APKs); ebooks (PDF/EPUB/CBZ/CBR) are served by the Line companion. Sib
 ## Commands
 - client: `npm ci && npm test && npm run build` (`npm run build:tizen` for the TV bundle)
 - server: `dotnet test server/Line.slnx`; AOT publish `dotnet publish server/Line.Server -c Release -r win-x64`
+- Docker build hash: the image has no `.git`; pass `--build-arg LINE_COMMIT=$(git rev-parse --short HEAD)` (compose: `build.args.LINE_COMMIT`)
+  or the About screen shows `dev` (`ARG`/`ENV` in the `web` stage of `docker/Dockerfile`, read by `client/build-info.ts`).
 - Dev/E2E runs in Docker (`docker build -f docker/Dockerfile .`), Suwayomi as a container on 127.0.0.1:4567.
   Local listeners bind 127.0.0.1 only (the server defaults to loopback outside a container; `LINE_BIND` overrides).
 
@@ -49,6 +51,7 @@ extension APKs); ebooks (PDF/EPUB/CBZ/CBR) are served by the Line companion. Sib
   Use the tokens (`--s*`, `--fs-*`, `--r-*`, `--z-*`, `--dur-*`); 1rem = 16px at 1920 wide and on the TV (tokens.css owns the root size).
 - Reading text (EPUB) uses `--font-reading`, never Fira Code; `.no-liga` on URLs, file names and paths.
 - Shell: transit `<Nav>` in `Main` (`app.tsx`), screens in `.app-stage`; visited tabs stay mounted (hidden panes, display:none).
-  Sheets lift `.app-stage` above the nav while open (`html.sheet-open`). Pointer presses never leave focus rings (focus = d-pad).
+  Sheets and dialogs toggle `html.sheet-open` (`sheetOpened`), which transit's nav.css turns into the stage lift. `installKeysMode()` (app.tsx)
+  keeps pointer presses from leaving focus rings (focus = d-pad). The brand mark is imported from `ui/transit/mark.svg?raw`.
 - `public/sw.js` shell cache is per build: the `line-sw-version` Vite plugin stamps `__LINE_BUILD__` (`src/offline/sw-version.ts`),
-  activate purges older `line-shell-*` caches. `build:tizen` moves the inlined Fira Code out of app.css into `fonts/`.
+  activate purges older `line-shell-*` caches. `build:tizen` moves the inlined Fira Code (woff2 only) out of app.css into `fonts/` via transit's `extract-fonts.mjs`.

@@ -102,16 +102,18 @@ function BookSheet(props: { book: Book; onClose: () => void }) {
   const stored = offlineIndex.has(key)
   return (
     <Sheet title={b.title} onClose={props.onClose}>
-      <Row first icon="book-open" label="Open" onClick={() => { props.onClose(); nav.push({ name: 'book', id: b.id }) }} />
+      <div class="list list-menu">
+        <Row first icon="book-open" label="Open" onClick={() => { props.onClose(); nav.push({ name: 'book', id: b.id }) }} />
 
-      {!offlineSupported() ? <p class="hint">Offline storage needs a secure page (https or localhost).</p> : stored
-        ? <Row icon="trash" danger label="Remove offline copy" onClick={() => { props.onClose(); removeOffline(key).then(undefined, (e) => toast(errorText(e))) }} />
-        : <Row icon="download" label="Download for offline" sub={b.format === 'cbz' || b.format === 'cbr' ? 'Every page' : 'The whole file'}
-          onClick={() => {
-            props.onClose()
-            toast('Downloading ' + b.title)
-            downloadBook(companion, b).then(() => toast('Available offline: ' + b.title), (e) => toast('Download failed: ' + errorText(e)))
-          }} />}
+        {!offlineSupported() ? <p class="hint">Offline storage needs a secure page (https or localhost).</p> : stored
+          ? <Row icon="trash" danger label="Remove offline copy" onClick={() => { props.onClose(); removeOffline(key).then(undefined, (e) => toast(errorText(e))) }} />
+          : <Row icon="download" label="Download for offline" sub={b.format === 'cbz' || b.format === 'cbr' ? 'Every page' : 'The whole file'}
+            onClick={() => {
+              props.onClose()
+              toast('Downloading ' + b.title)
+              downloadBook(companion, b).then(() => toast('Available offline: ' + b.title), (e) => toast('Download failed: ' + errorText(e)))
+            }} />}
+      </div>
     </Sheet>
   )
 }

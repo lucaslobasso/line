@@ -69,9 +69,11 @@ export function HistoryScreen(props: { active: boolean }) {
       </div>
       {menu ? (
         <Sheet title={menu.series.title} onClose={() => setMenu(null)}>
-          <Row first label={'Resume ' + chapterLabel(menu.chapter)} icon="play" onClick={() => { setMenu(null); resume(menu) }} />
- <Row label="Remove from history" icon="close" onClick={() => { setHidden(removeHistory(hidden, menu)); setMenu(null) }} />
-          <Row label="Open series" icon="library" onClick={() => { setMenu(null); nav.push({ name: 'series', id: menu.series.id }) }} />
+          <div class="list list-menu">
+            <Row first label={'Resume ' + chapterLabel(menu.chapter)} icon="play" onClick={() => { setMenu(null); resume(menu) }} />
+   <Row label="Remove from history" icon="close" onClick={() => { setHidden(removeHistory(hidden, menu)); setMenu(null) }} />
+            <Row label="Open series" icon="library" onClick={() => { setMenu(null); nav.push({ name: 'series', id: menu.series.id }) }} />
+          </div>
         </Sheet>
       ) : null}
       {confirmClear ? (

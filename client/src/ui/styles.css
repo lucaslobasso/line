@@ -51,10 +51,6 @@ img { -webkit-user-drag: none; }
 
 .boot { height: 100%; display: flex; align-items: center; justify-content: center; }
 
-/* An open sheet lifts the whole stage above the nav, so its backdrop covers the rail / tab bar
-   (.app-stage is fixed, hence its own stacking context). Toasts stay above it (--z-toast). */
-html.sheet-open .app-stage { z-index: var(--z-sheet); }
-
 /* The tabs' root screen keeps each visited tab mounted; only the current one is laid out. */
 .tab-panes, .tab-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .tab-pane-hidden { display: none; }
@@ -126,7 +122,6 @@ html.sheet-open .app-stage { z-index: var(--z-sheet); }
   grid-gap: var(--s5) var(--s4);
   padding-top: var(--s2);
 }
-.card-meta .card-title.clamp-2 { white-space: normal; }
 .card-badges { position: absolute; left: 0.6rem; top: 0.6rem; right: 0.6rem; display: flex; flex-wrap: wrap; }
 .card-badges .badge { margin: 0 var(--s1) var(--s1) 0; }
 /* Downloaded count: solid, so it reads on any artwork. */
@@ -206,10 +201,8 @@ html:not(.tv) .item-main:hover { background: var(--glass); }
 .tri { color: var(--muted); }
 .tri-include { color: var(--success); }
 .tri-exclude { color: var(--danger); }
-/* On the focused (accent-filled) row, the coloured end texts and toggles switch to on-accent. */
+/* On the focused (accent-filled) row, the coloured end texts switch to on-accent. */
 .list-item:focus .choice, .list-item:focus .tri { color: var(--on-accent); }
-.list-item:focus .toggle { background: rgba(var(--bg-rgb), 0.28); }
-.list-item:focus .toggle > span { background: var(--on-accent); }
 .list-item-danger:focus .list-title { color: var(--on-danger); }
 .dot { display: inline-block; width: 1.05rem; height: 1.05rem; margin-right: 0.75rem; border-radius: 50%; vertical-align: -0.1em; }
 
@@ -229,8 +222,6 @@ html:not(.tv) .item-main:hover { background: var(--glass); }
 
 /* ---- sheets (transit-ui .sheet) extras ------------------------------------------------- */
 
-/* Room for the first and last rows' focus ring inside the scroller. */
-.sheet-body { padding-top: var(--s1); padding-bottom: var(--s1); }
 .sheet .toolbar { padding: var(--s3) 0 0; }
 .sep { margin: var(--s2) 0; border: 0; border-top: 0.1rem solid var(--line); }
 .filter-group { margin-left: var(--s3); padding-left: var(--s4); border-left: 0.2rem solid var(--line); }

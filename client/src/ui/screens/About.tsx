@@ -4,7 +4,7 @@ import { isTizen } from '../../platform'
 import { BUILD, VERSION } from '../../version'
 import { useApp } from '../app'
 import { Row, useAsync } from '../components'
-import markSvg from '../../../public/mark.svg?raw'
+import markSvg from '../transit/mark.svg?raw'
 
 export const REPO_URL = 'https://github.com/lucaslobasso/line'
 

@@ -40,6 +40,8 @@ docker run -d --name line -p 7337:7337 \
   -v /path/to/books:/books -v line-data:/data line:latest
 ```
 
+The image has no `.git`, so the build hash shown in Settings > About is `dev` unless you pass it: `--build-arg LINE_COMMIT=$(git rev-parse --short HEAD)`. In a compose file that is `build: { context: ..., dockerfile: docker/Dockerfile, args: { LINE_COMMIT: "${LINE_COMMIT:-}" } }` with `LINE_COMMIT` exported (or in `.env`) when you build.
+
 Open `http://<your-host>:7337`. Settings (environment of the Line container):
 
 | Variable | Default | Meaning |

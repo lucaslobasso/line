@@ -4,6 +4,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { extractFonts } from '../../src/ui/transit/extract-fonts.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '..', '..') // client/
@@ -112,38 +113,10 @@ for (const f of ['config.xml', 'index.html', 'icon.png']) {
 }
 cpSync(jsSrc, join(appDir, 'app.js'))
 
-/**
- * Vite's library build inlines every CSS asset as base64, which would put all transit-ui Fira Code
- * files (each weight as woff2 + woff) into app.css. Move them out: each @font-face's data: URLs
- * become fonts/<Family>-<weight>.<ext> files next to app.css, with relative url()s that resolve
- * under file:// on the TV.
- */
-export function extractFonts(css) {
-  const files = []
-  const out = css.replace(/@font-face\s*\{[^}]*\}/g, (block) => {
-    const fam = /font-family:\s*["']?([^;"']+)["']?/.exec(block)
-    const weight = /font-weight:\s*(\d+)/.exec(block)
-    const style = /font-style:\s*(\w+)/.exec(block)
-    const base = (fam ? fam[1] : 'font').replace(/[^\w]+/g, '') + '-' + (weight ? weight[1] : '400') +
-      (style && style[1] !== 'normal' ? '-' + style[1] : '')
-    return block.replace(/url\(\s*["']?data:font\/(woff2?|ttf|otf);base64,([A-Za-z0-9+/=]+)["']?\s*\)/g, (_, ext, b64) => {
-      const name = 'fonts/' + base + '.' + ext
-      files.push({ name, data: Buffer.from(b64, 'base64') })
-      return 'url("' + name + '")'
-    })
-  })
-  return { css: out, files }
-}
-
-const fonts = extractFonts(readFileSync(cssSrc, 'utf8'))
-if (fonts.files.length) mkdirSync(join(appDir, 'fonts'), { recursive: true })
-for (const f of fonts.files) writeFileSync(join(appDir, f.name), f.data)
+// Vite's library build inlines every font of fonts.css into app.css as base64; the shared transit-ui
+// helper moves them out into fonts/ (woff2 only, Chromium 63 reads woff2) and checks every url().
+const fonts = extractFonts(readFileSync(cssSrc, 'utf8'), { outDir: appDir, woff2Only: true })
 writeFileSync(join(appDir, 'app.css'), fonts.css)
-if (/url\(\s*["']?data:font\//.test(fonts.css)) fail('app.css still holds an inlined font (an @font-face extractFonts did not understand)')
-// Every other relative url() must resolve inside the app folder (file:// on the TV).
-for (const m of fonts.css.matchAll(/url\(\s*["']?(?!data:|https?:|#)([^"')]+)["']?\s*\)/g)) {
-  if (!existsSync(join(appDir, m[1]))) fail(`app.css references ${m[1]}, which is not in the app folder`)
-}
 
 const js = compatGuard('app.js', readFileSync(jsSrc, 'utf8'), JS_FORBIDDEN, null, JS_FEATURE_DETECTED)
 const css = compatGuard('app.css', fonts.css, CSS_FORBIDDEN, CSS_WARN_GAP)
@@ -160,6 +133,6 @@ for (const f of ['app.js', 'app.css']) {
   const size = statSync(join(appDir, f)).size
   console.log(`${f}: ${size} bytes (${(size / 1024).toFixed(1)} KB)`)
 }
-console.log(`fonts: ${fonts.files.length} files (${fonts.files.map((f) => f.name.slice(6)).join(', ')})`)
+console.log(`fonts: ${fonts.files.join(', ')}`)
 
 console.log(`Assembled ${appDir}`)

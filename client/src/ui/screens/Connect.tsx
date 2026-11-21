@@ -5,7 +5,7 @@ import { DEFAULT_PORT } from '../../api/server'
 import { isTizen } from '../../platform'
 import { ScreenFrame } from '../app'
 import { Button, Icon, TextField } from '../components'
-import markSvg from '../../../public/mark.svg?raw'
+import markSvg from '../transit/mark.svg?raw'
 
 export function Connect(props: { initial: string; error?: string; onDone: (url: string) => void; onRetry: () => void }) {
   const [value, setValue] = useState(props.initial)
