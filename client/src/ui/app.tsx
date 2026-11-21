@@ -35,10 +35,12 @@ import { inShell, rememberMainFocus } from './transit/src/focus-shell'
 import { Nav as ShellNav } from './transit/src/Nav'
 import type { NavItem } from './transit/src/Nav'
 import markSvg from '../../public/mark.svg?raw'
+import { TAB_ORDER, startTab } from './tabs'
+import type { Tab } from './tabs'
+
+export type { Tab }
 
 export const VERSION = '0.1.0'
-
-export type Tab = 'library' | 'updates' | 'history' | 'browse' | 'books' | 'settings'
 
 export type Route =
   | { name: 'tabs'; tab: Tab }
@@ -276,8 +278,6 @@ export function isImmersive(r: Route): boolean {
   return r.name === 'reader' || r.name === 'book'
 }
 
-const TAB_ORDER: Tab[] = ['library', 'updates', 'history', 'browse', 'books', 'settings']
-
 /**
  * The root screen. Every tab visited so far stays mounted, hidden with display:none (so its
  * items drop out of the d-pad candidates), keeping scroll positions, filters and loaded data
@@ -356,7 +356,7 @@ function Main(props: {
   const [profile, setProfileState] = useState(loadProfile)
   const companion = useMemo(() => new CompanionApi(props.server, profile), [props.server, profile])
   const [prefs, setPrefsState] = useState(loadReaderPrefs)
-  const [stack, setStack] = useState<Entry[]>([{ key: 0, route: { name: 'tabs', tab: props.offlineOnly ? 'settings' : 'library' } }])
+  const [stack, setStack] = useState<Entry[]>([{ key: 0, route: { name: 'tabs', tab: props.offlineOnly ? 'settings' : startTab(location.search) } }])
   const stackRef = useRef(stack)
   const nextKey = useRef(1)
   const useHistory = !isTizen
