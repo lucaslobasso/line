@@ -126,6 +126,28 @@ export class SuwayomiApi implements MangaApi {
     ).then((d) => mapCategory(d.createCategory.category))
   }
 
+  renameCategory(id: number, name: string): Promise<void> {
+    return this.gql(
+      'mutation($id: Int!, $n: String!) { updateCategory(input: { id: $id, patch: { name: $n } }) { category { id } } }',
+      { id, n: name },
+    ).then(() => undefined)
+  }
+
+  deleteCategory(id: number): Promise<void> {
+    return this.gql(
+      'mutation($id: Int!) { deleteCategory(input: { categoryId: $id }) { category { id } } }',
+      { id },
+    ).then(() => undefined)
+  }
+
+  /** Moves a category; `position` is 1-based among the user categories (Default is not counted). */
+  moveCategory(id: number, position: number): Promise<void> {
+    return this.gql(
+      'mutation($id: Int!, $p: Int!) { updateCategoryOrder(input: { id: $id, position: $p }) { categories { id } } }',
+      { id, p: position },
+    ).then(() => undefined)
+  }
+
   updates(limit: number, offset?: number): Promise<UpdateItem[]> {
     return this.gql<{ chapters: { nodes: RawChapter[] } }>(
       'query($first: Int, $offset: Int) { chapters(filter: { inLibrary: { equalTo: true } },' +
@@ -223,28 +245,6 @@ export class SuwayomiApi implements MangaApi {
     })))
   }
 
-  // ---- sources + extensions -------------------------------------------------------------
-
-  sources(): Promise<Source[]> {
-    return this.gql<{ sources: { nodes: RawSource[] } }>(
-      '{ sources { nodes { ' + SOURCE_FIELDS + ' } } }',
-    ).then((d) => d.sources.nodes.map(mapSource).filter((s) => s.id !== '0'))
-  }
-
-  source(id: string): Promise<Source> {
-    return this.gql<{ source: RawSource }>(
-      'query($id: LongString!) { source(id: $id) { ' + SOURCE_FIELDS + ' } }', { id },
-    ).then((d) => mapSource(d.source))
-  }
-
-  sourceFilters(id: string): Promise<SourceFilter[]> {
-    return this.gql<{ source: { filters: RawFilter[] } }>(
-      'query($id: LongString!) { source(id: $id) { filters { ' + FILTER_FIELDS + ' } } }', { id },
-    ).then((d) => d.source.filters.map(mapFilter))
-  }
-
-  browse(sourceId: string, kind: BrowseKind, page: number, query?: string,
-    filters?: SourceFilter[], values?: FilterValue[]): Promise<SourcePage> {
   downloadStatus(): Promise<DownloadStatus> {
     return this.gql<{ downloadStatus: RawDownloadStatus }>(
       '{ downloadStatus { state queue { progress state tries chapter { id name chapterNumber mangaId manga { title thumbnailUrl } } } } }',
@@ -274,6 +274,28 @@ export class SuwayomiApi implements MangaApi {
     return this.dequeueDownloads(chapterIds).then(() => this.download(chapterIds))
   }
 
+  // ---- sources + extensions -------------------------------------------------------------
+
+  sources(): Promise<Source[]> {
+    return this.gql<{ sources: { nodes: RawSource[] } }>(
+      '{ sources { nodes { ' + SOURCE_FIELDS + ' } } }',
+    ).then((d) => d.sources.nodes.map(mapSource).filter((s) => s.id !== '0'))
+  }
+
+  source(id: string): Promise<Source> {
+    return this.gql<{ source: RawSource }>(
+      'query($id: LongString!) { source(id: $id) { ' + SOURCE_FIELDS + ' } }', { id },
+    ).then((d) => mapSource(d.source))
+  }
+
+  sourceFilters(id: string): Promise<SourceFilter[]> {
+    return this.gql<{ source: { filters: RawFilter[] } }>(
+      'query($id: LongString!) { source(id: $id) { filters { ' + FILTER_FIELDS + ' } } }', { id },
+    ).then((d) => d.source.filters.map(mapFilter))
+  }
+
+  browse(sourceId: string, kind: BrowseKind, page: number, query?: string,
+    filters?: SourceFilter[], values?: FilterValue[]): Promise<SourcePage> {
     const changes = filters && values && kind === 'search' ? filterChanges(filters, values) : []
     return this.gql<{ fetchSourceManga: { hasNextPage: boolean; mangas: RawManga[] } }>(
       'mutation($s: LongString!, $t: FetchSourceMangaType!, $p: Int!, $q: String, $f: [FilterChangeInput!]) {' +

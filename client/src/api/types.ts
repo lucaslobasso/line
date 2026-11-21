@@ -196,6 +196,10 @@ export interface MangaApi {
   setInLibrary(seriesId: number, inLibrary: boolean): Promise<void>
   setCategories(seriesId: number, categoryIds: number[]): Promise<void>
   createCategory(name: string): Promise<Category>
+  renameCategory(id: number, name: string): Promise<void>
+  deleteCategory(id: number): Promise<void>
+  /** `position` is 1-based among the user categories (Default is not counted). */
+  moveCategory(id: number, position: number): Promise<void>
   updates(limit: number, offset?: number): Promise<UpdateItem[]>
   history(limit: number): Promise<HistoryItem[]>
   updateLibrary(): Promise<void>
