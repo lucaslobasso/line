@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Category, Series } from '../api/types'
 import { DEFAULT_LIBRARY_VIEW } from '../store'
-import { applyView, inCategory, libraryTabs } from './library-view'
+import { activeFilterCount, applyView, canContinue, inCategory, libraryTabs } from './library-view'
 
 function series(id: number, title: string, extra: Partial<Series> = {}): Series {
   return Object.assign({
@@ -52,5 +52,30 @@ describe('applyView', () => {
     expect(titles(applyView(list, Object.assign({}, DEFAULT_LIBRARY_VIEW, { unreadOnly: true })))).toEqual(['Berserk', 'Claymore'])
     expect(titles(applyView(list, Object.assign({}, DEFAULT_LIBRARY_VIEW, { downloadedOnly: true })))).toEqual(['Akira'])
     expect(titles(applyView(list, DEFAULT_LIBRARY_VIEW, 'clay'))).toEqual(['Claymore'])
+  })
+})
+
+describe('filters', () => {
+  const list = [
+    series(1, 'A', { lastReadAt: 5, unreadCount: 2, status: 'completed' }),
+    series(2, 'B', { bookmarkCount: 1, downloadCount: 3 }),
+    series(3, 'C', { status: 'finished', unreadCount: 1 }),
+  ]
+  const on = (patch: object) => Object.assign({}, DEFAULT_LIBRARY_VIEW, patch)
+  it('started / completed / bookmarked / downloaded', () => {
+    expect(applyView(list, on({ startedOnly: true })).map((s) => s.id)).toEqual([1])
+    expect(applyView(list, on({ completedOnly: true })).map((s) => s.id)).toEqual([1, 3])
+    expect(applyView(list, on({ bookmarkedOnly: true })).map((s) => s.id)).toEqual([2])
+    expect(applyView(list, on({ downloadedOnly: true })).map((s) => s.id)).toEqual([2])
+  })
+  it('combines filters and counts them', () => {
+    const v = on({ completedOnly: true, unreadOnly: true })
+    expect(applyView(list, v).map((s) => s.id)).toEqual([1, 3])
+    expect(activeFilterCount(v)).toBe(2)
+    expect(activeFilterCount(DEFAULT_LIBRARY_VIEW)).toBe(0)
+  })
+  it('continue needs progress and unread chapters', () => {
+    expect(canContinue(list[0])).toBe(true)
+    expect(canContinue(list[2])).toBe(false)
   })
 })
