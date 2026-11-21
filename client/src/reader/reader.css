@@ -3,10 +3,17 @@
    Only transform and opacity animate. Chromium 63 safe. */
 
 .reader { background: #000; }
+.reader.bg-gray { background: #26262b; }
+.reader.bg-white { background: #fff; }
+.reader.bg-white .transition-box, .reader.bg-white .reader-msg { color: #111; }
+.reader.bg-white .transition-label { color: #555; }
+.reader-dim { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #000; pointer-events: none; will-change: opacity; }
 .reader .stage, .reader .strip { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 
 .stage { overflow: hidden; touch-action: none; }
 .stage.fit-width { overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.stage.fit-height { overflow-x: auto; overflow-y: hidden; touch-action: pan-x; -webkit-overflow-scrolling: touch; }
+.stage.fit-original { overflow: auto; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
 
 .spread {
   width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
@@ -19,9 +26,18 @@
 .fit-width .spread { height: auto; min-height: 100%; align-items: flex-start; }
 .fit-width .page-img { width: 100%; max-height: none; }
 .fit-width .spread.is-double .page-img { width: 50%; }
+/* Fit height / original scroll sideways: auto margins centre them without clipping the overflow. */
+.fit-height .spread, .fit-original .spread { display: flex; width: max-content; min-width: 100%; justify-content: flex-start; align-items: stretch; }
+.fit-height .spread { height: 100%; }
+.fit-original .spread { height: auto; min-height: 100%; }
+.fit-height .page-img, .fit-original .page-img { max-width: none; max-height: none; margin-top: auto; margin-bottom: auto; }
+.fit-height .page-img { width: auto; height: 100%; }
+.fit-original .page-img { width: auto; height: auto; }
+.fit-height .spread > .page-img:first-child, .fit-original .spread > .page-img:first-child { margin-left: auto; }
+.fit-height .spread > .page-img:last-child, .fit-original .spread > .page-img:last-child { margin-right: auto; }
 
 .strip { overflow-y: auto; -webkit-overflow-scrolling: touch; }
-.strip-page { max-width: 84rem; margin: 0 auto; background: #000; }
+.strip-page { max-width: 84rem; margin: 0 auto; }
 .strip-page img { display: block; width: 100%; }
 
 .transition { width: 100%; min-height: 100%; display: flex; align-items: center; justify-content: center; padding: var(--s6); }
@@ -61,6 +77,8 @@
 .reader-top { top: 0; box-shadow: inset 0 -0.1rem 0 var(--line); }
 .reader-bottom { bottom: 0; padding-bottom: var(--s3); box-shadow: inset 0 0.1rem 0 var(--line); }
 .reader-top > .btn, .reader-bottom > .btn { flex: none; }
+.reader-top > .btn + .btn { margin-left: var(--s1); }
+.reader-top .btn.is-on { color: var(--accent); }
 .reader-titles { flex: 1 1 auto; min-width: 0; margin: 0 var(--s3); }
 .reader-title { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .reader-sub { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -77,3 +95,20 @@
 .reader-body { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .epub-host { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
 .reader-busy { position: absolute; right: 1.2rem; top: 1.2rem; pointer-events: none; }
+
+/* ---- settings and chapter sheets ---------------------------------------------------------- */
+
+.rs .sheet-section:first-of-type { padding-top: var(--s3); }
+.rs-chips { padding: var(--s1) var(--s3) var(--s2); }
+.rs-chips .chip .icon, .rs-chips .chip svg { margin-right: 0.4em; vertical-align: -0.15em; }
+.rs-slider { display: flex; align-items: center; padding: var(--s2) var(--s3); color: var(--text-2); }
+.rs-slider .slider { flex: 1 1 auto; width: auto; min-width: 0; margin: 0 var(--s3); }
+.rs-value { flex: none; min-width: 3.2em; text-align: right; font-size: var(--fs-sm); }
+.rs-swatch { display: inline-block; width: 0.9em; height: 0.9em; margin-right: 0.45em; vertical-align: -0.1em; border-radius: 50%; border: 0.1rem solid var(--line-strong, rgba(255, 255, 255, 0.35)); }
+.rs-swatch.sw-black { background: #000; }
+.rs-swatch.sw-gray { background: #26262b; }
+.rs-swatch.sw-white { background: #fff; }
+.rs-swatch.sw-auto { background: linear-gradient(90deg, #000 50%, #fff 50%); }
+.rs-read { color: var(--muted); }
+.rs-flags { display: flex; align-items: center; }
+.rs-flag { margin-left: var(--s2); color: var(--accent); }

@@ -8,16 +8,19 @@ import type { Chapter, Page } from '../api/types'
 import { chapterKey } from '../offline/index-store'
 import { offlineIndex, sendChapterProgress } from '../offline/sync'
 import { pageImageWidth, setScreenSaver } from '../platform'
-import { loadSeriesMode, saveSeriesMode } from '../store'
+import { loadSeriesLook, loadSeriesMode, saveSeriesLook, saveSeriesMode } from '../store'
 import { ScreenFrame, useApp, useKeys } from '../ui/app'
 import { Button, RangeSlider, Spinner, chapterLabel, errorText } from '../ui/components'
-import { focusFirst } from '../ui/focus'
+import { focusKey } from '../ui/focus'
 import {
-  MODE_LABEL, NO_ZOOM, READER_MODES, ProgressSaver, adjacentChapters, buildSlots, buildSpreads, clampView, isDouble,
+  MODE_LABEL, NO_ZOOM, ProgressSaver, adjacentChapters, buildSlots, buildSpreads, clampView, isDouble,
   isPaged, isRtl, isZoomed, keyStep, lastPageOf, nearEnd, pageAtScroll, preloadIndexes, resumePage, slotOfPage,
   swipeStep, tapAction, zoomAt,
 } from './paging'
 import type { ReaderMode, Slot, View } from './paging'
+import { effectiveLook, invertTap, resolveBackground, scrollsSideways, dimOpacity } from './reader-prefs'
+import type { ReaderLook } from './reader-prefs'
+import { ChapterSheet, SettingsSheet } from './ReaderSheets'
 import './reader.css'
 
 interface Loaded {
@@ -28,7 +31,7 @@ interface Loaded {
 }
 
 export function MangaReader(props: { active: boolean; seriesId: number; chapterId: number }) {
-  const { manga, prefs, nav, toast } = useApp()
+  const { manga, prefs, setPrefs, nav, toast } = useApp()
   const [mode, setModeState] = useState<ReaderMode>(() => loadSeriesMode(props.seriesId) || prefs.defaultMode)
   const [chapters, setChapters] = useState<Chapter[] | null>(null)
   const [seriesTitle, setSeriesTitle] = useState('')
@@ -38,6 +41,10 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
   const [slotIdx, setSlotIdx] = useState(0)
   const [aspects, setAspects] = useState<number[]>([])
   const [menu, setMenu] = useState(false)
+  const [sheet, setSheet] = useState<'settings' | 'chapters' | null>(null)
+  const [override, setOverride] = useState<Partial<ReaderLook> | null>(() => loadSeriesLook(props.seriesId))
+  const look = effectiveLook(prefs, override)
+  const prefersDark = usePrefersDark()
   const [view, setView] = useState<View>(NO_ZOOM)
   const stage = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLDivElement>(null)
@@ -49,9 +56,10 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
   useEffect(() => () => saver.flush(), [saver])
 
   useEffect(() => {
-    setScreenSaver(false)
+    setScreenSaver(!look.keepAwake)
     return () => setScreenSaver(true)
-  }, [])
+  }, [look.keepAwake])
+  useWakeLock(look.keepAwake && props.active)
 
   const pagesOf = (chapterId: number): Promise<Page[]> => {
     const c = pageCache.current[chapterId]
@@ -121,7 +129,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
     if (!loaded || !count) return
     saver.report(loaded.chapterId, page, count)
     const keep: { [u: string]: HTMLImageElement } = {}
-    preloadIndexes(page, count, prefs.preload).forEach((i) => {
+    preloadIndexes(page, count, look.preload).forEach((i) => {
       const u = url(loaded.pages[i])
       keep[u] = preloaded.current[u] || preloadImage(u)
     })
@@ -228,7 +236,13 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
 
   // ---- keys --------------------------------------------------------------------------
 
+  const openMenu = () => {
+    setMenu(true)
+    window.setTimeout(() => focusKey('reader-slider'), 0)
+  }
+
   useKeys((a) => {
+    if (sheet) return false // the sheet takes keys and the d-pad
     if (menu) {
       if (a === 'back' || a === 'menu') {
         setMenu(false)
@@ -243,8 +257,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
         return true
       case 'enter':
       case 'menu':
-        setMenu(true)
-        window.setTimeout(focusFirst, 0)
+        openMenu()
         return true
       case 'left': case 'right': case 'up': case 'down': {
         if (!isPaged(mode) && (a === 'up' || a === 'down')) {
@@ -265,8 +278,8 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
 
   const viewRef = useRef(view)
   viewRef.current = view
-  const handlers = useRef({ step, setMenu, mode })
-  handlers.current = { step, setMenu, mode }
+  const handlers = useRef({ step, openMenu, mode, invert: look.invertTaps, sideways: scrollsSideways(look.fit) })
+  handlers.current = { step, openMenu, mode, invert: look.invertTaps, sideways: scrollsSideways(look.fit) }
   const lastTouch = useRef(0)
 
   useEffect(() => {
@@ -324,13 +337,14 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
       const h = handlers.current
       if (!moved && Date.now() - startT < 500) {
         const r = el.getBoundingClientRect()
-        const action = tapAction(t.clientX - r.left, t.clientY - r.top, r.width, r.height, h.mode)
-        if (action === 'menu') h.setMenu(true)
+        const action = invertTap(tapAction(t.clientX - r.left, t.clientY - r.top, r.width, r.height, h.mode), h.invert)
+        if (action === 'menu') h.openMenu()
         else h.step(action === 'next' ? 1 : -1)
         e.preventDefault()
         return
       }
-      if (!pan) {
+      // A page that scrolls sideways keeps its swipes for scrolling.
+      if (!pan && !(h.sideways && el.scrollWidth > el.clientWidth + 1)) {
         const s = swipeStep(t.clientX - startX, t.clientY - startY, h.mode)
         if (s) h.step(s)
       }
@@ -344,20 +358,20 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
       el.removeEventListener('touchmove', onMove)
       el.removeEventListener('touchend', onEnd)
     }
-  }, [loaded, mode])
+  }, [loaded, mode, look.fit])
 
   /** Mouse clicks (desktop, TV pointer): the same tap zones; touch already handled its taps. */
   const onClick = (e: MouseEvent) => {
     if (Date.now() - lastTouch.current < 800) return
     const el = e.currentTarget as HTMLElement
     const r = el.getBoundingClientRect()
-    const action = tapAction(e.clientX - r.left, e.clientY - r.top, r.width, r.height, mode)
-    if (action === 'menu') setMenu(true)
+    const action = invertTap(tapAction(e.clientX - r.left, e.clientY - r.top, r.width, r.height, mode), look.invertTaps)
+    if (action === 'menu') openMenu()
     else step(action === 'next' ? 1 : -1)
   }
 
   const onWheel = (e: WheelEvent) => {
-    if (!isPaged(mode) || prefs.fit === 'width') return
+    if (!isPaged(mode) || look.fit !== 'screen') return
     if (e.ctrlKey) {
       e.preventDefault()
       const el = e.currentTarget as HTMLElement
@@ -384,6 +398,43 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
   }
 
   const cur = slots[slotIdx]
+  const sideways = scrollsSideways(look.fit)
+  // A sideways-scrolling spread (fit height / original) starts at its right edge in RTL.
+  useEffect(() => {
+    const el = stage.current
+    if (el && sideways) el.scrollLeft = isRtl(mode) ? el.scrollWidth : 0
+  }, [slotIdx, loaded, look.fit, mode, aspects])
+  const bg = resolveBackground(look.background, prefersDark)
+  const dim = dimOpacity(look.brightness)
+
+  const toggleBookmark = () => {
+    if (!chapter) return
+    const id = chapter.id
+    const on = !chapter.isBookmarked
+    const apply = (v: boolean) => setChapters((cs) => cs && cs.map((c) => (c.id === id ? Object.assign({}, c, { isBookmarked: v }) : c)))
+    apply(on)
+    manga.updateChapters([id], { isBookmarked: on }).then(
+      () => toast(on ? 'Bookmarked' : 'Bookmark removed'),
+      (e) => { apply(!on); toast(errorText(e)) },
+    )
+  }
+
+  /** Changes one look setting: for this series when it has an override, else for every series. */
+  const setLook = (patch: Partial<ReaderLook>) => {
+    if (override) {
+      const next = Object.assign({}, override, patch)
+      setOverride(next)
+      saveSeriesLook(props.seriesId, next)
+    } else {
+      setPrefs(Object.assign({}, prefs, patch))
+    }
+  }
+  const setSeriesOnly = (on: boolean) => {
+    const next = on ? { fit: look.fit, brightness: look.brightness, background: look.background, invertTaps: look.invertTaps,
+      keepAwake: look.keepAwake, pageNumber: look.pageNumber, preload: look.preload } : null
+    setOverride(next)
+    saveSeriesLook(props.seriesId, next)
+  }
   let body
   if (error) {
     body = (
@@ -400,14 +451,14 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
       <div class="strip" ref={strip} onScroll={onStripScroll}
         onTouchStart={() => { anchor.current = null }} onWheel={() => { anchor.current = null }} onClick={(e) => {
         const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-        const action = tapAction(e.clientX - r.left, e.clientY - r.top, r.width, r.height, 'webtoon')
-        if (action === 'menu') setMenu(true)
+        const action = invertTap(tapAction(e.clientX - r.left, e.clientY - r.top, r.width, r.height, 'webtoon'), look.invertTaps)
+        if (action === 'menu') openMenu()
         else scrollStrip(action === 'next' ? 1 : -1)
       }}>
         {adj.prev ? <TransitionCard kind="prev" from={chapter} to={adj.prev} onGo={() => openChapter(adj.prev!.id, 'end')} /> : null}
         {loaded.pages.map((p, i) => (
           <div class="strip-page" key={loaded.chapterId + ':' + i} style={aspects[i] ? undefined : { minHeight: '80vh' }}>
-            {i <= page + prefs.preload + 2
+            {i <= page + look.preload + 2
               ? <img src={url(p)} alt="" onLoad={(e) => onAspect(i, e.currentTarget as HTMLImageElement)} />
               : null}
           </div>
@@ -416,15 +467,14 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
       </div>
     )
   } else {
-    const fitWidth = prefs.fit === 'width'
-    body = (
-      <div class={'stage' + (fitWidth ? ' fit-width' : '')} ref={stage} onClick={onClick} onWheel={onWheel}>
+        body = (
+      <div class={'stage fit-' + look.fit} ref={stage} onClick={onClick} onWheel={onWheel}>
         {cur && cur.kind === 'pages' ? (
           <div
-            class={'spread' + (cur.pages.length > 1 ? ' is-double' : '') + (isRtl(mode) ? ' is-rtl' : '')}
+            class={'spread' + (cur.pages.length > 1 ? ' is-double' : '') + (isRtl(mode) && !sideways ? ' is-rtl' : '')}
             style={isZoomed(view) ? { transform: 'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.scale + ')' } : undefined}
           >
-            {cur.pages.map((i) => (
+            {(isRtl(mode) && sideways ? cur.pages.slice().reverse() : cur.pages).map((i) => (
               <img key={loaded.chapterId + ':' + i} class="page-img" src={url(loaded.pages[i])} alt=""
                 onLoad={(e) => onAspect(i, e.currentTarget as HTMLImageElement)} />
             ))}
@@ -439,9 +489,10 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
 
   const shownPage = cur && cur.kind === 'pages' ? cur.pages.map((p) => p + 1).join('-') : ''
   return (
-    <ScreenFrame active={props.active} class={'reader mode-' + mode}>
+    <ScreenFrame active={props.active} class={'reader mode-' + mode + ' bg-' + bg}>
       {body}
-      {prefs.pageNumber && loaded && count && !menu ? (
+      {dim > 0 ? <div class="reader-dim" style={{ opacity: dim }} /> : null}
+      {look.pageNumber && loaded && count && !menu ? (
         <div class="reader-pageno">{isPaged(mode) ? shownPage || '–' : page + 1} / {count}</div>
       ) : null}
       {menu ? (
@@ -451,11 +502,14 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
           mode={mode}
           page={page}
           count={count}
+          bookmarked={!!(chapter && chapter.isBookmarked)}
+          onBookmark={toggleBookmark}
+          onChapters={() => { setMenu(false); setSheet('chapters') }}
+          onSettings={() => { setMenu(false); setSheet('settings') }}
           hasPrev={!!adj.prev}
           hasNext={!!adj.next}
           onClose={() => setMenu(false)}
           onBack={() => { saver.flush(); nav.back() }}
-          onMode={() => setMode(READER_MODES[(READER_MODES.indexOf(mode) + 1) % READER_MODES.length])}
           onSeek={(p) => {
             setPage(p)
             if (isPaged(mode)) setSlotIdx(slotOfPage(slots, p))
@@ -469,8 +523,61 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
           onNextChapter={() => adj.next && openChapter(adj.next.id, 'start')}
         />
       ) : null}
+      {sheet === 'settings' ? (
+        <SettingsSheet title={seriesTitle} mode={mode} look={look} seriesOnly={!!override} coverAlone={prefs.coverAlone}
+          onMode={setMode} onLook={setLook} onSeriesOnly={setSeriesOnly}
+          onCoverAlone={(v) => setPrefs(Object.assign({}, prefs, { coverAlone: v }))}
+          onClose={() => setSheet(null)} />
+      ) : null}
+      {sheet === 'chapters' ? (
+        <ChapterSheet chapters={chapters || []} currentId={loaded ? loaded.chapterId : props.chapterId}
+          onJump={(id) => { setSheet(null); if (!loaded || id !== loaded.chapterId) openChapter(id, 'resume') }}
+          onClose={() => setSheet(null)} />
+      ) : null}
     </ScreenFrame>
   )
+}
+
+/** Device theme for the "auto" background; null where matchMedia is missing. */
+function usePrefersDark(): boolean | null {
+  const get = () => {
+    try { return window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : null } catch (e) { return null }
+  }
+  const [dark, setDark] = useState<boolean | null>(get)
+  useEffect(() => {
+    let mq: MediaQueryList | null = null
+    try { mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null } catch (e) { mq = null }
+    if (!mq || !mq.addListener) return
+    const h = () => setDark(get())
+    mq.addListener(h)
+    return () => mq!.removeListener(h)
+  }, [])
+  return dark
+}
+
+/** Screen Wake Lock where the browser has it (no-op on Chromium 63 / Tizen, which use the screen saver call). */
+function useWakeLock(on: boolean): void {
+  useEffect(() => {
+    const nav = navigator as Navigator & { wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void> }> } }
+    if (!on || !nav.wakeLock) return
+    let lock: { release(): Promise<void> } | null = null
+    let dead = false
+    const acquire = () => {
+      if (dead || lock || document.visibilityState !== 'visible') return
+      nav.wakeLock!.request('screen').then((l) => {
+        if (dead) { l.release().then(undefined, () => undefined); return }
+        lock = l
+      }, () => undefined)
+    }
+    const onVis = () => { lock = null; acquire() }
+    document.addEventListener('visibilitychange', onVis)
+    acquire()
+    return () => {
+      dead = true
+      document.removeEventListener('visibilitychange', onVis)
+      if (lock) lock.release().then(undefined, () => undefined)
+    }
+  }, [on])
 }
 
 function preloadImage(u: string): HTMLImageElement {
@@ -528,15 +635,19 @@ function ReaderMenu(props: {
   count: number
   hasPrev: boolean
   hasNext: boolean
+  bookmarked: boolean
   onClose: () => void
   onBack: () => void
-  onMode: () => void
   onSeek: (p: number) => void
+  onBookmark: () => void
+  onChapters: () => void
+  onSettings: () => void
   onPrevChapter: () => void
   onNextChapter: () => void
 }) {
   const rtl = isRtl(props.mode)
-  // In RTL the slider runs right to left, like the pages.
+  // In RTL the slider runs right to left, like the pages. The slider takes focus first (the reader
+  // focuses it when the menu opens); Up goes to the top bar, Left / Right step pages.
   return (
     <div class="reader-menu" onClick={props.onClose}>
       <div class="reader-top" onClick={(e) => e.stopPropagation()}>
@@ -545,7 +656,10 @@ function ReaderMenu(props: {
           <div class="reader-title">{props.title}</div>
           <div class="reader-sub">{props.chapter ? chapterLabel(props.chapter) : ''}</div>
         </div>
-        <Button class="btn-sm btn-ghost" icon="layout" first onClick={props.onMode}>{MODE_LABEL[props.mode]}</Button>
+        <Button class="btn-icon btn-ghost" icon="chapters" label="Chapters" onClick={props.onChapters} />
+        <Button class={'btn-icon btn-ghost' + (props.bookmarked ? ' is-on' : '')} icon={props.bookmarked ? 'bookmark-filled' : 'bookmark'}
+          label={props.bookmarked ? 'Remove bookmark' : 'Bookmark chapter'} onClick={props.onBookmark} />
+        <Button class="btn-icon btn-ghost" icon="settings" label="Reader settings" onClick={props.onSettings} />
       </div>
       <div class="reader-bottom" onClick={(e) => e.stopPropagation()}>
         <Button class="btn-icon" icon="chevron-left" label={rtl ? 'Next chapter' : 'Previous chapter'}
@@ -556,7 +670,6 @@ function ReaderMenu(props: {
           <span class="reader-slider-label tnum">{rtl ? props.page + 1 : props.count}</span>
         </div>
         <Button class="btn-icon" icon="chevron-right" label={rtl ? 'Previous chapter' : 'Next chapter'}
-
           disabled={rtl ? !props.hasPrev : !props.hasNext} onClick={rtl ? props.onPrevChapter : props.onNextChapter} />
       </div>
     </div>
