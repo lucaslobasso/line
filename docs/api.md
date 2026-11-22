@@ -42,8 +42,14 @@ Profiles: the client sends `X-Line-Profile: <profileId>` on book progress calls 
 ## Komikku / Tachiyomi backup import
 - `POST /api/import/tachibk` multipart `file` (.tachibk / .proto.gz) → `{ jobId }` — forwards to Suwayomi's
   `restoreBackup` GraphQL mutation (multipart upload per GraphQL multipart spec).
-- `GET /api/import/{jobId}` → `{ state: "pending"|"running"|"success"|"failure", progress?: number, message?: string }`
-  (reads Suwayomi `restoreStatus`).
+- `GET /api/import/{jobId}` → `{ state: "pending"|"running"|"success"|"failure", progress?: number, message?: string, extensions?: ImportExtensions }`
+  (reads Suwayomi `restoreStatus`). `ImportExtensions = { installed: string[] /*extension names*/, unmatched: string[] /*source ids no repo provides*/,
+  failed: string[] /*"Name: error"*/, error?: string /*whole step failed*/ }`.
+  - Backups carry no extension APKs, so once the restore reaches SUCCESS the server runs `fetchExtensions`, takes the distinct `sourceId`s of
+    library manga whose `source` is null, maps them to catalog extensions through `extension.source.nodes[].id`, and installs each one that is not
+    installed (`updateExtension install:true`). Runs once per job id (later polls reuse the result); while it runs the status is `running` with
+    message "installing extensions". Errors never fail the restore: they are logged and reported in `extensions.failed` / `extensions.error`.
+    `extensions` is only present on `success`.
 
 ## Manga (via Suwayomi GraphQL, client-side adapter `client/src/api/suwayomi.ts`)
 No Line endpoints: the client calls `/suwayomi/api/graphql` directly through the proxy.

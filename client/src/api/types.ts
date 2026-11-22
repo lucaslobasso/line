@@ -298,10 +298,19 @@ export interface ServerConfig {
 
 export type ImportState = 'pending' | 'running' | 'success' | 'failure'
 
+/** Post-restore extension install (backups carry no extension APKs). */
+export interface ImportExtensions {
+  installed: string[]
+  unmatched: string[]
+  failed: string[]
+  error?: string
+}
+
 export interface ImportStatus {
   state: ImportState
   progress?: number
   message?: string
+  extensions?: ImportExtensions
 }
 
 export type BookSort = 'title' | 'added' | 'recent'

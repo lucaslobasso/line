@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Collections.Concurrent;
 using System.Text.Json;
 
 namespace Line.Server;
@@ -14,6 +15,12 @@ public sealed class Suwayomi
         "mutation($backup: Upload!){ restoreBackup(input:{backup:$backup}){ id status { mangaProgress state totalManga } } }";
     private const string RestoreStatusQuery =
         "query($id: String!){ restoreStatus(id:$id){ mangaProgress state totalManga } }";
+    private const string LibrarySourcesQuery =
+        "{ mangas(condition:{inLibrary:true}){ nodes { sourceId source { id } } } }";
+    private const string FetchExtensionsMutation =
+        "mutation { fetchExtensions(input:{}) { extensions { pkgName name isInstalled source { nodes { id } } } } }";
+    private const string InstallExtensionMutation =
+        "mutation($id: String!){ updateExtension(input:{id:$id, patch:{install:true}}){ extension { pkgName } } }";
     private const string AboutQuery = "{ aboutServer { name version } }";
 
     private static readonly string[] ForwardRequestHeaders =
@@ -23,6 +30,8 @@ public sealed class Suwayomi
 
     private readonly LineOptions _opts;
     private readonly HttpClient _http;
+    // One post-restore extension install per restore job (idempotent across polls).
+    private readonly ConcurrentDictionary<string, Task<ImportExtensions>> _postRestore = new();
 
     public Suwayomi(LineOptions opts, HttpMessageHandler handler)
     {
@@ -189,9 +198,84 @@ public sealed class Suwayomi
         var data = doc.RootElement.GetProperty("data");
         if (!data.TryGetProperty("restoreStatus", out var s) || s.ValueKind != JsonValueKind.Object)
             return new ImportStatus("failure", null, "unknown import job");
-        return MapRestoreStatus(s.GetProperty("state").GetString(),
+        var status = MapRestoreStatus(s.GetProperty("state").GetString(),
             s.TryGetProperty("mangaProgress", out var p) ? p.GetInt32() : 0,
             s.TryGetProperty("totalManga", out var t) ? t.GetInt32() : 0);
+        if (status.State != "success") return status;
+
+        // A backup carries no extension APKs: install the ones the restored library needs, once per job.
+        var task = _postRestore.GetOrAdd(jobId, _ => InstallMissingExtensionsSafe());
+        var done = await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(2), ct));
+        return done == task
+            ? status with { Extensions = await task }
+            : new ImportStatus("running", 1, "installing extensions");
+    }
+
+    private async Task<ImportExtensions> InstallMissingExtensionsSafe()
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+            return await InstallMissingExtensions(cts.Token);
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"post-restore extension install failed: {e.Message}");
+            return new ImportExtensions([], [], [], e.Message);
+        }
+    }
+
+    private static string IdText(JsonElement e) => e.ValueKind == JsonValueKind.String ? e.GetString() ?? "" : e.GetRawText();
+
+    /// <summary>
+    /// Fetches the extension catalog, then installs every not-yet-installed extension that provides a source
+    /// used by a library manga whose source is not installed. Per-extension failures are reported, not thrown.
+    /// </summary>
+    public async Task<ImportExtensions> InstallMissingExtensions(CancellationToken ct)
+    {
+        HashSet<string> missing = [];
+        using (var lib = await GraphQl(Json(LibrarySourcesQuery), ct))
+        {
+            foreach (var m in lib.RootElement.GetProperty("data").GetProperty("mangas").GetProperty("nodes").EnumerateArray())
+            {
+                var hasSource = m.TryGetProperty("source", out var src) && src.ValueKind == JsonValueKind.Object;
+                if (!hasSource && m.TryGetProperty("sourceId", out var sid) && sid.ValueKind is JsonValueKind.String or JsonValueKind.Number)
+                    missing.Add(IdText(sid));
+            }
+        }
+        if (missing.Count == 0) return new ImportExtensions([], [], [], null);
+
+        var installed = new List<string>();
+        var failed = new List<string>();
+        var matched = new HashSet<string>();
+        List<(string Pkg, string Name)> toInstall = [];
+        using (var cat = await GraphQl(Json(FetchExtensionsMutation), ct))
+        {
+            foreach (var ext in cat.RootElement.GetProperty("data").GetProperty("fetchExtensions").GetProperty("extensions").EnumerateArray())
+            {
+                if (!ext.TryGetProperty("source", out var sn) || sn.ValueKind != JsonValueKind.Object || !sn.TryGetProperty("nodes", out var nodes)) continue;
+                var ids = nodes.EnumerateArray().Select(n => IdText(n.GetProperty("id"))).Where(missing.Contains).ToList();
+                if (ids.Count == 0) continue;
+                foreach (var id in ids) matched.Add(id);
+                if (ext.TryGetProperty("isInstalled", out var ins) && ins.ValueKind == JsonValueKind.True) continue;
+                var pkg = ext.GetProperty("pkgName").GetString() ?? "";
+                toInstall.Add((pkg, ext.TryGetProperty("name", out var nm) && nm.GetString() is { Length: > 0 } n2 ? n2 : pkg));
+            }
+        }
+        foreach (var (pkg, name) in toInstall.DistinctBy(x => x.Pkg))
+        {
+            try
+            {
+                using var _ = await GraphQl(Json(InstallExtensionMutation, w => w.WriteString("id", pkg)), ct);
+                installed.Add(name);
+            }
+            catch (SuwayomiException e)
+            {
+                Console.Error.WriteLine($"installing extension {pkg} failed: {e.Message}");
+                failed.Add($"{name}: {e.Message}");
+            }
+        }
+        return new ImportExtensions(installed, missing.Except(matched).Order().ToList(), failed, null);
     }
 
     /// <summary>

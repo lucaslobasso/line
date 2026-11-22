@@ -410,6 +410,71 @@ public class ApiTests
         Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsync("/api/import/tachibk", new StringContent("x"))).StatusCode);
     }
 
+    private static HttpResponseMessage GqlJson(string json) =>
+        new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+    private static void RestoreFlow(LineApp app, Func<string, string?> extra)
+    {
+        app.Upstream.On(HttpMethod.Post, "http://suwa.test:4567/api/graphql", r =>
+        {
+            var body = r.Content!.ReadAsStringAsync().Result;
+            if (extra(body) is { } custom) return GqlJson(custom);
+            if (body.Contains("restoreStatus"))
+                return GqlJson("""{"data":{"restoreStatus":{"mangaProgress":3,"state":"SUCCESS","totalManga":3}}}""");
+            if (body.Contains("mangas(condition"))
+                return GqlJson("""{"data":{"mangas":{"nodes":[{"sourceId":"100","source":null},{"sourceId":"100","source":null},{"sourceId":"200","source":null},{"sourceId":"300","source":null},{"sourceId":"400","source":{"id":"400"}}]}}}""");
+            if (body.Contains("fetchExtensions"))
+                return GqlJson("""{"data":{"fetchExtensions":{"extensions":[{"pkgName":"pkg.a","name":"Alpha","isInstalled":false,"source":{"nodes":[{"id":"100"},{"id":"101"}]}},{"pkgName":"pkg.b","name":"Beta","isInstalled":true,"source":{"nodes":[{"id":"200"}]}},{"pkgName":"pkg.c","name":"Gamma","isInstalled":false,"source":{"nodes":[{"id":"999"}]}}]}}}""");
+            return GqlJson("""{"data":{"updateExtension":{"extension":{"pkgName":"x"}}}}""");
+        });
+    }
+
+    [Fact]
+    public async Task SuccessfulRestoreInstallsOnlyMissingExtensionsOnceAndReportsThem()
+    {
+        using var app = new LineApp();
+        var http = app.Ready();
+        RestoreFlow(app, _ => null);
+
+        var status = await Json(await http.GetAsync("/api/import/job-1"));
+        Assert.Equal("success", status.GetProperty("state").GetString());
+        var ext = status.GetProperty("extensions");
+        Assert.Equal(["Alpha"], ext.GetProperty("installed").EnumerateArray().Select(e => e.GetString()!).ToArray());
+        Assert.Equal(["300"], ext.GetProperty("unmatched").EnumerateArray().Select(e => e.GetString()!).ToArray());
+        Assert.Equal(0, ext.GetProperty("failed").GetArrayLength());
+
+        var installs = app.Upstream.Calls.Where(c => c.Body!.Contains("updateExtension")).ToList();
+        var only = Assert.Single(installs);
+        Assert.Contains("pkg.a", only.Body);
+        Assert.Single(app.Upstream.Calls, c => c.Body!.Contains("fetchExtensions"));
+
+        // A second poll of the same job reuses the result: no new fetch or install.
+        var again = await Json(await http.GetAsync("/api/import/job-1"));
+        Assert.Equal("Alpha", again.GetProperty("extensions").GetProperty("installed")[0].GetString());
+        Assert.Single(app.Upstream.Calls, c => c.Body!.Contains("fetchExtensions"));
+        Assert.Single(app.Upstream.Calls, c => c.Body!.Contains("updateExtension"));
+    }
+
+    [Fact]
+    public async Task ExtensionInstallErrorsAreReportedAndDoNotFailTheRestore()
+    {
+        using var app = new LineApp();
+        var http = app.Ready();
+        RestoreFlow(app, b => b.Contains("updateExtension") ? """{"errors":[{"message":"download failed"}],"data":null}""" : null);
+        var status = await Json(await http.GetAsync("/api/import/job-2"));
+        Assert.Equal("success", status.GetProperty("state").GetString());
+        var ext = status.GetProperty("extensions");
+        Assert.Equal(0, ext.GetProperty("installed").GetArrayLength());
+        Assert.Contains("download failed", ext.GetProperty("failed")[0].GetString());
+
+        using var app2 = new LineApp();
+        var http2 = app2.Ready();
+        RestoreFlow(app2, b => b.Contains("fetchExtensions") ? """{"errors":[{"message":"repo unreachable"}],"data":null}""" : null);
+        var s2 = await Json(await http2.GetAsync("/api/import/job-3"));
+        Assert.Equal("success", s2.GetProperty("state").GetString());
+        Assert.Equal("repo unreachable", s2.GetProperty("extensions").GetProperty("error").GetString());
+    }
+
     [Fact]
     public async Task CbrWithUnreadableArchiveIsIndexedWithoutPagesAndPageCallFails()
     {

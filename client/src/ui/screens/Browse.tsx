@@ -1,19 +1,21 @@
 // Browse: Sources (with a language filter and global search) and Extensions (installed,
 // updates, available; install / update / uninstall; extension stores).
 
-import { useState } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 import type { Extension, Source } from '../../api/types'
 import { loadLanguages, saveLanguages } from '../../store'
 import { useApp } from '../app'
 import {
   Button, ChipTabs, Header, Loader, Message, Row, Sheet, TextField, Toggle, errorText, useAsync,
 } from '../components'
+import { onExtensionsRequest, takeExtensionsRequest } from '../browse-intent'
 import { langMatches, langName, sortLangs } from '../langs'
 
 type BrowseTab = 'sources' | 'extensions'
 
 export function BrowseScreen() {
-  const [tab, setTab] = useState<BrowseTab>('sources')
+  const [tab, setTab] = useState<BrowseTab>(() => (takeExtensionsRequest() ? 'extensions' : 'sources'))
+  useEffect(() => onExtensionsRequest(() => { if (takeExtensionsRequest()) setTab('extensions') }), [])
   const [langs, setLangsState] = useState<string[]>(loadLanguages)
   const [langSheet, setLangSheet] = useState(false)
   const setLangs = (l: string[]) => {
@@ -173,7 +175,14 @@ function ExtensionsTab(props: { langs: string[] }) {
   )
 }
 
-export const KEIYOUSHI = 'https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.min.json'
+// index.min.json is now a stub ("Update to Mihon 0.20.1+"); the protobuf index is the real one.
+export const KEIYOUSHI = 'https://github.com/keiyoushi/extensions/raw/repo/index.pb'
+const KEIYOUSHI_LEGACY = 'https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.min.json'
+
+/** True when a repo URL already is Keiyoushi (either index URL, or any other keiyoushi URL). */
+export function isKeiyoushi(indexUrl: string): boolean {
+  return indexUrl === KEIYOUSHI || indexUrl === KEIYOUSHI_LEGACY || /keiyoushi/i.test(indexUrl)
+}
 
 /** Extension stores (repos), e.g. Keiyoushi. Shared by Browse and Settings. */
 export function StoresSheet(props: { onClose: () => void }) {
@@ -202,7 +211,7 @@ export function StoresSheet(props: { onClose: () => void }) {
                 onClick={() => manga.removeExtensionStore(s.indexUrl).then(stores.reload, (e) => toast(errorText(e)))}
               />
             ))}
-            {!list.some((s) => /keiyoushi/i.test(s.indexUrl))
+            {!list.some((s) => isKeiyoushi(s.indexUrl))
               ? <Row label="Add Keiyoushi" sub={KEIYOUSHI} subClass="no-liga" icon="plus" onClick={() => add(KEIYOUSHI)} />
               : null}
           </div>

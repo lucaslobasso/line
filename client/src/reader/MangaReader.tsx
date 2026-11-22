@@ -4,11 +4,13 @@
 // The arithmetic lives in paging.ts.
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { isSourceMissing, loadErrorText } from '../api/restore-extensions'
 import type { Chapter, Page } from '../api/types'
 import { chapterKey } from '../offline/index-store'
 import { offlineIndex, sendChapterProgress } from '../offline/sync'
 import { pageImageWidth, setScreenSaver } from '../platform'
 import { loadSeriesLook, loadSeriesMode, saveSeriesLook, saveSeriesMode } from '../store'
+import { requestExtensionsTab } from '../ui/browse-intent'
 import { ScreenFrame, useApp, useKeys } from '../ui/app'
 import { Button, RangeSlider, Spinner, chapterLabel, errorText } from '../ui/components'
 import { focusKey } from '../ui/focus'
@@ -93,7 +95,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
       const start = at === 'end' ? Math.max(0, pages.length - 1) : at === 'start' || !ch ? 0 : resumePage(ch, pages.length)
       setLoaded({ chapterId, pages, start })
       setPage(start)
-    }, (e) => setError(errorText(e)))
+    }, (e) => setError(loadErrorText(e)))
   }
 
   useEffect(() => {
@@ -104,7 +106,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
     }, (e) => {
       // Offline: the downloaded chapters of this series are the chapter list.
       const saved = offlineIndex.chaptersOf(props.seriesId)
-      if (!saved.length) return setError(errorText(e))
+      if (!saved.length) return setError(loadErrorText(e))
       const first = offlineIndex.get(chapterKey(props.chapterId))
       if (first && first.seriesTitle) setSeriesTitle(first.seriesTitle)
       setChapters(saved)
@@ -440,7 +442,8 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
     body = (
       <div class="reader-msg">
         <p>{error}</p>
-        <Button first onClick={() => openChapter(loaded ? loaded.chapterId : props.chapterId, 'resume')}>Retry</Button>
+        {isSourceMissing(error) ? <Button first icon="extension" onClick={() => { requestExtensionsTab(); nav.tab('browse') }}>Open Extensions</Button> : null}
+        <Button first={!isSourceMissing(error)} onClick={() => openChapter(loaded ? loaded.chapterId : props.chapterId, 'resume')}>Retry</Button>
         <Button onClick={() => nav.back()}>Back</Button>
       </div>
     )
