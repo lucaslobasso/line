@@ -2,6 +2,7 @@
 // read state, bookmarks, "mark previous as read" and downloads to the server.
 
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { isSourceMissing, loadErrorText } from '../../api/restore-extensions'
 import type { Category, Chapter, Series } from '../../api/types'
 import { downloadChapter, isDownloading, offlineSupported, removeOffline } from '../../offline/downloads'
 import { useOffline } from '../../offline/hooks'
@@ -11,6 +12,7 @@ import { isTizen } from '../../platform'
 import { MODE_LABEL, READER_MODES } from '../../reader/paging'
 import type { ReaderMode } from '../../reader/paging'
 import { loadSeriesMode, saveSeriesMode } from '../../store'
+import { requestExtensionsTab } from '../browse-intent'
 import { ScreenFrame, useApp, useKeys } from '../app'
 import {
   Button, Chip, Cover, Header, Icon, Message, Row, Sheet, Spinner, Toggle, chapterLabel, errorText, joinDot, useAsync, useFirstFocus,
@@ -82,7 +84,7 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
         if (c.length) setChapters(c)
         else return refresh(false)
       })
-    }).then(undefined, (e) => { if (live) setError(errorText(e)) })
+    }).then(undefined, (e) => { if (live) setError(loadErrorText(e)) })
     return () => { live = false; window.clearTimeout(pollTimer.current) }
   }, [manga, props.id])
 
@@ -158,7 +160,9 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
     return (
       <ScreenFrame active={props.active}>
         <Header back title="Series" />
-        <Message error text={error} first onRetry={() => { setError(''); refresh(true) }} />
+        <Message error text={error} first={!isSourceMissing(error)} onRetry={() => { setError(''); refresh(true) }}>
+          {isSourceMissing(error) ? <Button first icon="extension" onClick={() => { requestExtensionsTab(); nav.tab('browse') }}>Open Extensions</Button> : null}
+        </Message>
       </ScreenFrame>
     )
   }

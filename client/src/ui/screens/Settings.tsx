@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { normalizeServer } from '../../api/server'
+import { restoreExtensionLines } from '../../api/restore-extensions'
 import type { ImportStatus, Profile } from '../../api/types'
 import { isTizen, isWindowsApp } from '../../platform'
 import { MODE_LABEL, READER_MODES } from '../../reader/paging'
@@ -247,6 +248,7 @@ function ImportBackup() {
       {s ? (
         <div class="import">
           <p class="hint">{s.state}{pct != null ? ' · ' + pct + '%' : ''}{s.message ? ' · ' + s.message : ''}</p>
+          {restoreExtensionLines(s).map((l) => <p class="hint" key={l}>{l}</p>)}
           {pct != null ? <div class="progress"><div class="progress-fill" style={{ width: pct + '%' }} /></div> : null}
         </div>
       ) : null}

@@ -26,7 +26,15 @@ public sealed record RescanResponse(int Count);
 public sealed record ImportStarted(string JobId);
 public sealed record ImportStatus(string State,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Progress,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Message);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Message)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ImportExtensions? Extensions { get; init; }
+}
+
+/// <summary>Result of the post-restore extension install: names installed, source ids no repo provides, per-extension failures, whole-step error.</summary>
+public sealed record ImportExtensions(List<string> Installed, List<string> Unmatched, List<string> Failed,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Error);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(ErrorResponse))]
@@ -44,6 +52,7 @@ public sealed record ImportStatus(string State,
 [JsonSerializable(typeof(RescanResponse))]
 [JsonSerializable(typeof(ImportStarted))]
 [JsonSerializable(typeof(ImportStatus))]
+[JsonSerializable(typeof(ImportExtensions))]
 internal sealed partial class LineJson : JsonSerializerContext;
 
 public static class Iso
