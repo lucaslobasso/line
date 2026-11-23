@@ -13,6 +13,7 @@ import { loadPdfFit, savePdfFit } from '../store'
 import { useApp, useKeys } from '../ui/app'
 import { Button, Spinner, errorText } from '../ui/components'
 import { focusFirst } from '../ui/focus'
+import { FullscreenChip, useReaderFullscreen } from '../reader/use-fullscreen'
 import { BookMenu } from './BookMenu'
 import { pagePercent, resumeIndex } from './progress'
 import { pdfjs } from './pdfjs'
@@ -22,7 +23,7 @@ import '../reader/reader.css'
 const MAX_SIDE = 4096
 
 export default function PdfReader(props: { active: boolean; book: Book }) {
-  const { companion, nav, toast } = useApp()
+  const { companion, prefs, setPrefs, nav, toast } = useApp()
   const book = props.book
   const [doc, setDoc] = useState<PdfDocument | null>(null)
   const [error, setError] = useState('')
@@ -30,6 +31,7 @@ export default function PdfReader(props: { active: boolean; book: Book }) {
   const [fit, setFit] = useState(loadPdfFit)
   const [view, setView] = useState<View>(NO_ZOOM)
   const [menu, setMenu] = useState(false)
+  const fs = useReaderFullscreen(prefs.fullscreen, (v) => setPrefs(Object.assign({}, prefs, { fullscreen: v })), props.active)
   const [busy, setBusy] = useState(true)
   const [size, setSize] = useState(0)
   const stage = useRef<HTMLDivElement>(null)
@@ -161,6 +163,7 @@ export default function PdfReader(props: { active: boolean; book: Book }) {
   }
 
   useKeys((a) => {
+    if (a === 'fullscreen') { fs.toggle(); return true }
     if (menu) {
       if (a === 'back' || a === 'menu') { setMenu(false); return true }
       return false
@@ -213,8 +216,10 @@ export default function PdfReader(props: { active: boolean; book: Book }) {
       {body}
       {doc && busy ? <div class="reader-busy"><span class="spinner spinner-sm" /></div> : null}
       {doc && !menu ? <div class="reader-pageno">{page + 1} / {count}</div> : null}
+      <FullscreenChip fs={fs} />
       {menu ? (
         <BookMenu
+          fs={fs}
           title={book.title}
           subtitle={'PDF · page ' + (page + 1) + ' of ' + count}
           value={page}

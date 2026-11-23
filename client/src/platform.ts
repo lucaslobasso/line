@@ -23,6 +23,8 @@ export function isTouch(): boolean {
 export type Action =
   | 'left' | 'right' | 'up' | 'down' | 'enter' | 'back'
   | 'playpause' | 'prev' | 'next'
+  /** F on a keyboard: the readers toggle fullscreen. */
+  | 'fullscreen'
   /** Opens the actions of the focused item: Tools or the red key on a Samsung remote. */
   | 'menu'
 
@@ -45,6 +47,7 @@ export function actionFor(e: KeyboardEvent): Action | null {
   if (!isTizen) {
     if (e.keyCode === 32) return 'playpause'
     if (e.keyCode === 8) return 'back'
+    if (e.keyCode === 70 && !e.ctrlKey && !e.metaKey && !e.altKey) return 'fullscreen'
     if (e.keyCode === 93) return 'menu' // the context-menu key of a PC keyboard
   }
   return null

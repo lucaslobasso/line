@@ -3,6 +3,8 @@
 
 import type { ComponentChildren } from 'preact'
 import { Button, RangeSlider } from '../ui/components'
+import { FullscreenButton } from '../reader/use-fullscreen'
+import type { ReaderFullscreen } from '../reader/use-fullscreen'
 
 export function BookMenu(props: {
   title: string
@@ -18,6 +20,7 @@ export function BookMenu(props: {
   onClose: () => void
   onBack: () => void
   rtl?: boolean
+  fs?: ReaderFullscreen
   /** Extra buttons next to the slider (the TOC of an EPUB). */
   bottomStart?: ComponentChildren
 }) {
@@ -30,6 +33,7 @@ export function BookMenu(props: {
           {props.subtitle ? <div class="reader-sub">{props.subtitle}</div> : null}
         </div>
         {props.actions}
+        {props.fs && props.fs.supported ? <FullscreenButton fs={props.fs} /> : null}
       </div>
       <div class="reader-bottom" onClick={(e) => e.stopPropagation()}>
         {props.bottomStart}

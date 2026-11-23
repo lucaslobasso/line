@@ -15,6 +15,7 @@ import { swipeStep, tapAction } from '../reader/paging'
 import { useApp, useKeys } from '../ui/app'
 import { Button, Choice, Row, Sheet, Spinner, errorText } from '../ui/components'
 import { focusFirst } from '../ui/focus'
+import { FullscreenChip, useReaderFullscreen } from '../reader/use-fullscreen'
 import { BookMenu } from './BookMenu'
 import {
   LINE_HEIGHTS, MARGINS, THEMES, THEME_COLORS, epubRules, locationsKey, percentFromLocation, stepFont,
@@ -27,7 +28,7 @@ const SLIDER_STEPS = 1000
 let themeSeq = 0
 
 export default function EpubReader(props: { active: boolean; book: Book }) {
-  const { companion, nav, toast } = useApp()
+  const { companion, prefs: appPrefs, setPrefs: setAppPrefs, nav, toast } = useApp()
   const book = props.book
   const host = useRef<HTMLDivElement>(null)
   const rendition = useRef<Rendition | null>(null)
@@ -35,6 +36,9 @@ export default function EpubReader(props: { active: boolean; book: Book }) {
   const [error, setError] = useState('')
   const [ready, setReady] = useState(false)
   const [menu, setMenu] = useState(false)
+  const fs = useReaderFullscreen(appPrefs.fullscreen, (v) => setAppPrefs(Object.assign({}, appPrefs, { fullscreen: v })), props.active)
+  const fsRef = useRef(fs)
+  fsRef.current = fs
   const [sheet, setSheet] = useState<'toc' | 'settings' | null>(null)
   const [toc, setToc] = useState<{ label: string; href: string; depth: number }[]>([])
   const [prefs, setPrefsState] = useState<EpubPrefs>(loadEpubPrefs)
@@ -78,6 +82,7 @@ export default function EpubReader(props: { active: boolean; book: Book }) {
 
   const onAction = (a: Action): boolean => {
     if (sheet) return false
+    if (a === 'fullscreen') { fsRef.current.toggle(); return true }
     if (menu) {
       if (a === 'back' || a === 'menu') { setMenu(false); return true }
       return false
@@ -249,8 +254,10 @@ export default function EpubReader(props: { active: boolean; book: Book }) {
         </div>
       ) : null}
       {ready && !menu ? <div class="reader-pageno">{pctText}</div> : null}
+      <FullscreenChip fs={fs} />
       {menu ? (
         <BookMenu
+          fs={fs}
           title={book.title}
           subtitle={'EPUB · ' + pctText}
           value={Math.round(percent * SLIDER_STEPS)}
