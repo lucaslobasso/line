@@ -16,6 +16,7 @@ import type { ReaderMode, Slot, View } from '../reader/paging'
 import { loadBookMode, saveBookMode } from '../store'
 import { useApp, useKeys } from '../ui/app'
 import { Button, Spinner, errorText } from '../ui/components'
+import { rlog } from '../ui/transit/src/shell/remote-log'
 import { focusFirst } from '../ui/focus'
 import { FullscreenChip, useReaderFullscreen } from '../reader/use-fullscreen'
 import { BookMenu } from './BookMenu'
@@ -59,6 +60,7 @@ export default function ComicReader(props: { active: boolean; book: Book }) {
       setPage(resumeIndex(book.progress, n))
     }
     companion.bookPages(book.id).then((r) => start(r.count), (e) => {
+      rlog('book', 'page list of book ' + book.id + ' failed: ' + errorText(e), 'warn')
       // Offline, the page list is not reachable: the archive's page count is enough.
       if (book.pageCount) start(book.pageCount)
       else if (live) setError(errorText(e))
@@ -211,7 +213,7 @@ export default function ComicReader(props: { active: boolean; book: Book }) {
         {all.map((i) => (
           <div class="strip-page" key={i} style={aspects[i] ? undefined : { minHeight: '80vh' }}>
             {i <= page + prefs.preload + 2
-              ? <img src={url(i)} alt="" onLoad={(e) => onAspect(i, e.currentTarget as HTMLImageElement)} />
+              ? <img src={url(i)} alt="" onLoad={(e) => onAspect(i, e.currentTarget as HTMLImageElement)} onError={() => rlog('book', 'page image failed: ' + url(i), 'warn')} />
               : null}
           </div>
         ))}
@@ -226,7 +228,7 @@ export default function ComicReader(props: { active: boolean; book: Book }) {
             style={isZoomed(view) ? { transform: 'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.scale + ')' } : undefined}
           >
             {cur.pages.map((i) => (
-              <img key={i} class="page-img" src={url(i)} alt="" onLoad={(e) => onAspect(i, e.currentTarget as HTMLImageElement)} />
+              <img key={i} class="page-img" src={url(i)} alt="" onLoad={(e) => onAspect(i, e.currentTarget as HTMLImageElement)} onError={() => rlog('book', 'page image failed: ' + url(i), 'warn')} />
             ))}
           </div>
         ) : null}

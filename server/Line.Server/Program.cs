@@ -20,6 +20,7 @@ builder.Services.AddCors();
 builder.Services.AddSingleton(opts);
 builder.Services.AddSingleton(new Store(opts.DataDir));
 builder.Services.AddSingleton<Library>();
+builder.Services.AddSingleton(_ => new RemoteLog());
 builder.Services.AddSingleton(sp => new Suwayomi(opts, Suwayomi.DefaultHandler()));
 
 var app = builder.Build();
@@ -64,8 +65,12 @@ if (webFound)
             var h = ctx.Context.Response.Headers;
             if (ctx.Context.Request.Path.StartsWithSegments("/assets"))
                 h.CacheControl = "public, max-age=31536000, immutable";
-            else if (ctx.File.Name == "index.html")
+            // /tv/: the TV app's update bundle (manifest.json, app.js, app.css). Not hashed
+            // names, so revalidate every time; the TV fetches it from file:// (CORS *).
+            else if (ctx.File.Name == "index.html" || ctx.Context.Request.Path.StartsWithSegments("/tv"))
                 h.CacheControl = "no-cache";
+            if (ctx.Context.Request.Path.StartsWithSegments("/tv"))
+                h.AccessControlAllowOrigin = "*";
         },
     });
 }
@@ -81,6 +86,8 @@ static Book ToBook(BookRow b, BookProgress? progress) =>
     new(b.Id, b.Title, b.Format, b.Folder, b.SizeBytes, b.AddedAt, b.PageCount, b.HasCover, progress);
 
 var api = app.MapGroup("/api");
+// TV diagnostics from the Samsung app (RemoteLog.cs); open on the LAN like the rest of the API.
+api.MapRemoteLog();
 
 // ---- health / config ----
 api.MapGet("/health", async Task<IResult> (HttpContext http) =>
@@ -275,7 +282,7 @@ app.MapFallback(IResult (HttpContext http) =>
 {
     var path = http.Request.Path;
     var index = Path.Combine(opts.WebDir, "index.html");
-    if (path.StartsWithSegments("/api") || path.StartsWithSegments("/suwayomi") || !HttpMethods.IsGet(http.Request.Method) || !File.Exists(index))
+    if (path.StartsWithSegments("/api") || path.StartsWithSegments("/suwayomi") || path.StartsWithSegments("/tv") || !HttpMethods.IsGet(http.Request.Method) || !File.Exists(index))
     {
         return Err(404, "not found");
     }

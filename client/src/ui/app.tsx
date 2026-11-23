@@ -35,11 +35,14 @@ import { sanitizeUpdates, visibleUpdates } from './screens/list-hide'
 import type { UpdatesHidden } from './screens/list-hide'
 import { HIDDEN_KEY as UPDATES_HIDDEN_KEY, UpdatesScreen } from './screens/Updates'
 import { inShell, rememberMainFocus } from './transit/src/focus-shell'
+import { configureRemoteLog } from './transit/src/shell/remote-log'
+import { markReady } from './transit/src/shell/shell'
 import { Nav as ShellNav } from './transit/src/Nav'
 import type { NavItem } from './transit/src/Nav'
 import markSvg from './transit/mark.svg?raw'
 import { installKeysMode } from './transit/src/keys-mode'
 import { TAB_ORDER, startTab } from './tabs'
+import { UpdateHost } from './update'
 import type { Tab } from './tabs'
 
 export type { Tab }
@@ -527,6 +530,7 @@ function Main(props: {
           })}
         </div>
         {toastMsg ? <Toast key={toastMsg.n} text={toastMsg.text} /> : null}
+        <UpdateHost serverUrl={props.server} hold={isImmersive(stack[top].route)} />
       </div>
     </Ctx.Provider>
   )
@@ -570,8 +574,15 @@ export function App() {
   })
   const [probe, setProbe] = useState<Probe | null>(null)
 
+  // TV diagnostics go to the Line server's log (transit-ui shell/remote-log.ts); off without a server.
+  useEffect(() => {
+    configureRemoteLog(server || (originBase(location.protocol) != null ? location.origin : null), '', isTizen ? 'Samsung TV' : 'Browser', isTizen)
+  }, [server])
+
   useEffect(() => {
     registerRemoteKeys()
+    // The TV boot loader counts a freshly installed UI as good once it got this far.
+    markReady()
     document.addEventListener('keydown', onKeyDown)
     document.addEventListener('keyup', onKeyUp)
     document.addEventListener('contextmenu', onContextMenu)

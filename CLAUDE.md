@@ -14,7 +14,8 @@ extension APKs); ebooks (PDF/EPUB/CBZ/CBR) are served by the Line companion. Sib
 - `client/public/` `sw.js` (plain-JS service worker: page loads network first with the cached index offline, app files
   stale-while-revalidate, cache-first for downloaded pages/files with
   Range support), `manifest.webmanifest`, `icons/`, `favicon.*`, `mark.svg` (vendored from transit-ui, see below).
-- `client/shells/tizen/` Tizen packaging (copied from reel; app id `LineTv0001.Line`). `build:tizen` assembles `dist-tizen/app/`;
+- `client/shells/tizen/` Tizen packaging (app id `LineTv0001.Line`: keep it). `build:tizen` assembles `dist-tizen/app/` (the `.wgt` content)
+  and `dist-tizen/tv/` (the in-app update bundle); `npm run wgt` writes the unsigned `dist-tizen/Line.wgt` for Apps2Samsung;
   `package.mjs` needs Tizen Studio. The TV bundle has no PDF reader (pdf.js is not in it; BookScreen shows a message).
 - `server/` .NET 11 Native AOT companion, SQLite, port 7337. Contract: `docs/api.md`.
 - `windows/` `Line.Windows` WebView2 CLIENT only (server URL in `line.json` next to the exe, default `http://localhost:7337`;
@@ -55,3 +56,16 @@ extension APKs); ebooks (PDF/EPUB/CBZ/CBR) are served by the Line companion. Sib
   keeps pointer presses from leaving focus rings (focus = d-pad). The brand mark is imported from `ui/transit/mark.svg?raw`.
 - `public/sw.js` shell cache is per build: the `line-sw-version` Vite plugin stamps `__LINE_BUILD__` (`src/offline/sw-version.ts`),
   activate purges older `line-shell-*` caches. `build:tizen` moves the inlined Fira Code (woff2 only) out of app.css into `fonts/` via transit's `extract-fonts.mjs`.
+
+## TV shell (transit-ui `tvshell`: self-update + remote log)
+- The Tizen app is a loader (`shells/tizen/boot.js`, ES5) + a bundled UI. The Line server serves the current UI at `/tv/`
+  (`dist-tizen/tv`, copied into the image by `docker/Dockerfile`); the TV checks `/tv/manifest.json` and updates itself.
+  `boot.js`, `assemble-shell.mjs`, `wgt.mjs` and `src/ui/transit/src/shell/` are vendored (`use: ["tvshell"]` in transit-ui's config): never edit them.
+- `src/app-config.json` (+ `app-config.ts`, imported first in `main.tsx`) holds id/name/`storagePrefix` `line.`/`tokenHeader: null`/`wgtName`.
+  `dbName` and `stateKey` are not set, so they default to `line-ui` / `line.shell`: **never change them** once a TV has the app (`app-config.test.ts` pins them).
+- `SHELL_MIN` (in `assemble.mjs`) stays 1 until the UI needs a newer loader. `markReady()` runs on App mount; `ui/update.tsx` wraps the shared update UI
+  (`UpdateHost` in `Main`, `TvAppPanel` in Settings > About). `installRemoteLog()` is in `main.tsx`, `configureRemoteLog()` follows the saved server in `App`;
+  the readers log page/chapter failures with `rlog`.
+- Server: `RemoteLog.cs` (`POST /api/log`, stdout `tvlog ...`, no auth, rate limit per remote IP, no read-back), `/tv` is no-cache + CORS `*` and
+  excluded from the SPA fallback. Debug on the TV: `docker logs line | grep tvlog`.
+- Sync: `node ../transit-ui/sync.mjs line`; `npm run transit:verify` checks drift.

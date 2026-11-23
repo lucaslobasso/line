@@ -11,7 +11,7 @@ COPY client/ ./
 # so Settings > About shows it (client/build-info.ts); unset shows "dev".
 ARG LINE_COMMIT=
 ENV LINE_COMMIT=$LINE_COMMIT
-RUN npm run build
+RUN npm run transit:verify && npm run build && npm run build:tizen
 
 # 2. Companion server, Native AOT
 FROM mcr.microsoft.com/dotnet/sdk:11.0-alpine AS server
@@ -34,6 +34,8 @@ WORKDIR /app
 # The binary plus the native SQLite library (libe_sqlite3.so) published next to it.
 COPY --from=server /out/ ./
 COPY --from=web /src/client/dist ./wwwroot
+# The TV app's in-app update bundle (manifest.json, app.js, app.css), served at /tv/.
+COPY --from=web /src/client/dist-tizen/tv ./wwwroot/tv
 ENV LINE_PORT=7337 LINE_DATA=/data LINE_BOOKS_DIRS=/books LINE_WEB_ROOT=/app/wwwroot SUWAYOMI_URL=http://suwayomi:4567
 USER line
 VOLUME /data
