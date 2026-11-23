@@ -7,6 +7,8 @@ WORKDIR /src/client
 COPY client/package.json client/package-lock.json ./
 RUN npm ci
 COPY client/ ./
+# transit:verify also checks the vendored Windows app icons
+COPY windows/Line.Windows/*.ico windows/Line.Windows/*.png /src/windows/Line.Windows/
 # The build has no .git: pass the short commit hash (docker build --build-arg LINE_COMMIT=$(git rev-parse --short HEAD))
 # so Settings > About shows it (client/build-info.ts); unset shows "dev".
 ARG LINE_COMMIT=
