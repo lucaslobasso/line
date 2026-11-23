@@ -9,6 +9,8 @@ import type { Chapter, Page } from '../api/types'
 import { chapterKey } from '../offline/index-store'
 import { offlineIndex, sendChapterProgress } from '../offline/sync'
 import { pageImageWidth, setScreenSaver } from '../platform'
+import { FullscreenButton, FullscreenChip, useReaderFullscreen } from './use-fullscreen'
+import type { ReaderFullscreen } from './use-fullscreen'
 import { loadSeriesLook, loadSeriesMode, saveSeriesLook, saveSeriesMode } from '../store'
 import { requestExtensionsTab } from '../ui/browse-intent'
 import { ScreenFrame, useApp, useKeys } from '../ui/app'
@@ -62,6 +64,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
     return () => setScreenSaver(true)
   }, [look.keepAwake])
   useWakeLock(look.keepAwake && props.active)
+  const fs = useReaderFullscreen(look.fullscreen, (v) => setLook({ fullscreen: v }), props.active)
 
   const pagesOf = (chapterId: number): Promise<Page[]> => {
     const c = pageCache.current[chapterId]
@@ -245,6 +248,10 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
 
   useKeys((a) => {
     if (sheet) return false // the sheet takes keys and the d-pad
+    if (a === 'fullscreen') {
+      fs.toggle()
+      return true
+    }
     if (menu) {
       if (a === 'back' || a === 'menu') {
         setMenu(false)
@@ -433,7 +440,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
   }
   const setSeriesOnly = (on: boolean) => {
     const next = on ? { fit: look.fit, brightness: look.brightness, background: look.background, invertTaps: look.invertTaps,
-      keepAwake: look.keepAwake, pageNumber: look.pageNumber, preload: look.preload } : null
+      keepAwake: look.keepAwake, pageNumber: look.pageNumber, fullscreen: look.fullscreen, preload: look.preload } : null
     setOverride(next)
     saveSeriesLook(props.seriesId, next)
   }
@@ -500,6 +507,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
       ) : null}
       {menu ? (
         <ReaderMenu
+          fs={fs}
           title={seriesTitle}
           chapter={chapter}
           mode={mode}
@@ -526,6 +534,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
           onNextChapter={() => adj.next && openChapter(adj.next.id, 'start')}
         />
       ) : null}
+      <FullscreenChip fs={fs} />
       {sheet === 'settings' ? (
         <SettingsSheet title={seriesTitle} mode={mode} look={look} seriesOnly={!!override} coverAlone={prefs.coverAlone}
           onMode={setMode} onLook={setLook} onSeriesOnly={setSeriesOnly}
@@ -631,6 +640,7 @@ function TransitionCard(props: { kind: 'prev' | 'next'; from: Chapter | null; to
 }
 
 function ReaderMenu(props: {
+  fs: ReaderFullscreen
   title: string
   chapter: Chapter | null
   mode: ReaderMode
@@ -662,6 +672,7 @@ function ReaderMenu(props: {
         <Button class="btn-icon btn-ghost" icon="chapters" label="Chapters" onClick={props.onChapters} />
         <Button class={'btn-icon btn-ghost' + (props.bookmarked ? ' is-on' : '')} icon={props.bookmarked ? 'bookmark-filled' : 'bookmark'}
           label={props.bookmarked ? 'Remove bookmark' : 'Bookmark chapter'} onClick={props.onBookmark} />
+        {props.fs.supported ? <FullscreenButton fs={props.fs} /> : null}
         <Button class="btn-icon btn-ghost" icon="settings" label="Reader settings" onClick={props.onSettings} />
       </div>
       <div class="reader-bottom" onClick={(e) => e.stopPropagation()}>

@@ -44,6 +44,8 @@ public sealed class MainForm : Form
         core.Settings.AreDefaultContextMenusEnabled = false;
         core.Settings.IsZoomControlEnabled = true;
         core.WebMessageReceived += OnMessage;
+        // The web Fullscreen API (element.requestFullscreen) goes through the same window toggle.
+        core.ContainsFullScreenElementChanged += (_, _) => SetFullscreen(core.ContainsFullScreenElement);
         core.NewWindowRequested += (_, e) => e.Handled = true;
         core.DocumentTitleChanged += (_, _) =>
         {
@@ -77,6 +79,53 @@ public sealed class MainForm : Form
         string json;
         try { json = e.WebMessageAsJson; } catch { return; }
         if (json == "\"retry\"") _ = Connect();
+        else if (json == "\"fullscreen:1\"") SetFullscreen(true);
+        else if (json == "\"fullscreen:0\"") SetFullscreen(false);
+        else if (json == "\"fullscreen:toggle\"") SetFullscreen(!fullscreen); // F11 pressed inside the page
+    }
+
+    bool fullscreen;
+    FormBorderStyle prevBorder;
+    FormWindowState prevState;
+    Rectangle prevBounds;
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == Keys.F11)
+        {
+            SetFullscreen(!fullscreen);
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    /// <summary>Borderless over the whole current screen (taskbar included); leaving restores border, state and bounds.</summary>
+    void SetFullscreen(bool on)
+    {
+        if (on != fullscreen)
+        {
+            if (on)
+            {
+                prevBorder = FormBorderStyle;
+                prevState = WindowState;
+                prevBounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+                SavePlacement();
+                var screen = Screen.FromControl(this).Bounds;
+                // Maximized with a border would stop at the work area; drop to Normal, remove the border, then cover the screen.
+                WindowState = FormWindowState.Normal;
+                FormBorderStyle = FormBorderStyle.None;
+                Bounds = screen;
+            }
+            else
+            {
+                FormBorderStyle = prevBorder;
+                WindowState = FormWindowState.Normal;
+                Bounds = prevBounds;
+                if (prevState == FormWindowState.Maximized) WindowState = FormWindowState.Maximized;
+            }
+            fullscreen = on;
+        }
+        try { web.CoreWebView2?.PostWebMessageAsString("fullscreen-changed:" + (fullscreen ? "1" : "0")); } catch { }
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -102,6 +151,12 @@ public sealed class MainForm : Form
 
     void SavePlacement()
     {
+        if (fullscreen)
+        {
+            // Closing while fullscreen: keep the windowed placement from before.
+            new Placement { X = prevBounds.X, Y = prevBounds.Y, Width = prevBounds.Width, Height = prevBounds.Height, Maximized = prevState == FormWindowState.Maximized }.Save();
+            return;
+        }
         var b = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
         new Placement { X = b.X, Y = b.Y, Width = b.Width, Height = b.Height, Maximized = WindowState == FormWindowState.Maximized }.Save();
     }

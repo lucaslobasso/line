@@ -17,12 +17,13 @@ import { loadBookMode, saveBookMode } from '../store'
 import { useApp, useKeys } from '../ui/app'
 import { Button, Spinner, errorText } from '../ui/components'
 import { focusFirst } from '../ui/focus'
+import { FullscreenChip, useReaderFullscreen } from '../reader/use-fullscreen'
 import { BookMenu } from './BookMenu'
 import { pagePercent, resumeIndex } from './progress'
 import '../reader/reader.css'
 
 export default function ComicReader(props: { active: boolean; book: Book }) {
-  const { companion, prefs, nav, toast } = useApp()
+  const { companion, prefs, setPrefs, nav, toast } = useApp()
   const book = props.book
   const [mode, setModeState] = useState<ReaderMode>(() => loadBookMode(book.id) || prefs.defaultMode)
   const [count, setCount] = useState(0)
@@ -31,6 +32,7 @@ export default function ComicReader(props: { active: boolean; book: Book }) {
   const [slotIdx, setSlotIdx] = useState(0)
   const [aspects, setAspects] = useState<number[]>([])
   const [menu, setMenu] = useState(false)
+  const fs = useReaderFullscreen(prefs.fullscreen, (v) => setPrefs(Object.assign({}, prefs, { fullscreen: v })), props.active)
   const [view, setView] = useState<View>(NO_ZOOM)
   const stage = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLDivElement>(null)
@@ -159,6 +161,7 @@ export default function ComicReader(props: { active: boolean; book: Book }) {
   }
 
   useKeys((a) => {
+    if (a === 'fullscreen') { fs.toggle(); return true }
     if (menu) {
       if (a === 'back' || a === 'menu') { setMenu(false); return true }
       return false
@@ -237,8 +240,10 @@ export default function ComicReader(props: { active: boolean; book: Book }) {
     <div class="reader-body">
       {body}
       {prefs.pageNumber && count && !menu ? <div class="reader-pageno">{isPaged(mode) ? shown || '-' : page + 1} / {count}</div> : null}
+      <FullscreenChip fs={fs} />
       {menu ? (
         <BookMenu
+          fs={fs}
           title={book.title}
           subtitle={book.format.toUpperCase() + ' · page ' + (page + 1) + ' of ' + count}
           value={page}

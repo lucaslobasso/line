@@ -16,6 +16,8 @@ export interface ReaderLook {
   /** Hold the screen on while reading (Wake Lock; the TV screen saver). */
   keepAwake: boolean
   pageNumber: boolean
+  /** Open readers fullscreen (the toggle in the reader's top bar saves it). */
+  fullscreen: boolean
   /** Pages fetched ahead of the current one. */
   preload: number
 }
@@ -37,6 +39,7 @@ export const DEFAULT_LOOK: ReaderLook = {
   invertTaps: false,
   keepAwake: true,
   pageNumber: true,
+  fullscreen: false,
   preload: 4,
 }
 

@@ -5,6 +5,7 @@
 import { useEffect, useRef } from 'preact/hooks'
 import type { Chapter } from '../api/types'
 import { Chip, RangeSlider, Row, Sheet, Toggle, chapterLabel } from '../ui/components'
+import { fullscreenSupported } from '../fullscreen'
 import { Icon } from '../ui/transit/src/Icon'
 import type { IconName } from '../ui/transit/src/Icon'
 import { MODE_LABEL, isDouble, isPaged, isRtl } from './paging'
@@ -89,6 +90,9 @@ export function SettingsSheet(props: {
           end={<Toggle on={look.invertTaps} />} onClick={() => props.onLook({ invertTaps: !look.invertTaps })} />
         <Row label="Keep screen awake" sub={canWakeLock() ? undefined : 'Only where the device allows it'}
           end={<Toggle on={look.keepAwake} />} onClick={() => props.onLook({ keepAwake: !look.keepAwake })} />
+        {fullscreenSupported ? (
+          <Row label="Fullscreen" end={<Toggle on={look.fullscreen} />} onClick={() => props.onLook({ fullscreen: !look.fullscreen })} />
+        ) : null}
         <Row label="Show page number" end={<Toggle on={look.pageNumber} />} onClick={() => props.onLook({ pageNumber: !look.pageNumber })} />
         {isDouble(mode) ? (
           <Row label="Double page: cover alone" sub="Applies to every series" end={<Toggle on={props.coverAlone} />}

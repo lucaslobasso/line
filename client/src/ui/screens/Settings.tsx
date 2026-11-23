@@ -14,6 +14,7 @@ import { probeServer, useApp, useKeys } from '../app'
 import type { IconName } from '../components'
 import { Button, Header, Icon, Loader, Row, Sheet, TextField, Toggle, errorText, useAsync } from '../components'
 import { PickerRow } from '../pickers'
+import { fullscreenSupported } from '../../fullscreen'
 import { useWide } from '../wide'
 import { AboutSection } from './About'
 import { StoresSheet } from './Browse'
@@ -204,6 +205,9 @@ function ReaderSection() {
       <Row label="Double page: cover alone" end={<Toggle on={prefs.coverAlone} />} onClick={() => set({ coverAlone: !prefs.coverAlone })} />
       <Row label="Show page number" end={<Toggle on={prefs.pageNumber} />} onClick={() => set({ pageNumber: !prefs.pageNumber })} />
       <Row label="Swap tap zones" sub="Left taps go to the next page" end={<Toggle on={prefs.invertTaps} />} onClick={() => set({ invertTaps: !prefs.invertTaps })} />
+      {fullscreenSupported ? (
+        <Row label="Read fullscreen" end={<Toggle on={prefs.fullscreen} />} onClick={() => set({ fullscreen: !prefs.fullscreen })} />
+      ) : null}
       <Row label="Keep the screen on" end={<Toggle on={prefs.keepAwake} />} onClick={() => set({ keepAwake: !prefs.keepAwake })} />
       <p class="hint">These apply to every series; change one series from the reader's own settings.</p>
     </div>

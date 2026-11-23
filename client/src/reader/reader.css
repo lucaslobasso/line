@@ -112,3 +112,13 @@
 .rs-read { color: var(--muted); }
 .rs-flags { display: flex; align-items: center; }
 .rs-flag { margin-left: var(--s2); color: var(--accent); }
+
+/* ---- "Tap for fullscreen": shown when the browser wanted a gesture first ---------------- */
+
+.reader-fs-chip {
+  position: absolute; left: 50%; top: 0.9rem; z-index: var(--z-sticky);
+  padding: 0.35rem 1.1rem; border: 0; border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.7); color: var(--text); font: inherit; font-size: var(--fs-xs);
+  transform: translateX(-50%);
+  cursor: pointer;
+}
