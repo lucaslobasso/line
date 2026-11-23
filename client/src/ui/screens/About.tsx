@@ -4,6 +4,7 @@ import { isTizen } from '../../platform'
 import { BUILD, VERSION } from '../../version'
 import { useApp } from '../app'
 import { Row, useAsync } from '../components'
+import { TvAppPanel } from '../update'
 import markSvg from '../transit/mark.svg?raw'
 
 export const REPO_URL = 'https://github.com/lucaslobasso/line'
@@ -38,6 +39,7 @@ export function AboutSection() {
       <Row label="Build" end={<span class="tnum no-liga">{BUILD}</span>} onClick={() => toast('Build ' + BUILD)} />
       <Row label="Line server" end={<span class="tnum">{health.data ? health.data.version : companionOk ? '…' : 'not answering'}</span>} onClick={() => undefined} />
       <Row label="Suwayomi" end={<span class="tnum">{suwayomi.data || (suwayomi.error ? 'unreachable' : '…')}</span>} onClick={() => undefined} />
+      <TvAppPanel noServerText="Set the Line server address under Server to get updates." />
       <h3 class="sheet-section">Source code</h3>
       <Row icon="external-link" label="GitHub" sub={REPO_URL} subClass="no-liga" onClick={() => open(REPO_URL)} />
       <h3 class="sheet-section">Licences</h3>

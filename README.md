@@ -77,15 +77,39 @@ The server address is in `line.json` next to `Line.exe` (default `{ "server": "h
 
 ## Samsung TV
 
-Line is not in the Samsung store: a TV needs Developer Mode and a sideloaded package.
+Line is not in the Samsung store. You sideload it once; after that it updates itself from your Line server.
 
-```bash
-cd client
-npm install
-npm run package:tizen -- --profile MyProfile --install 192.168.1.50 --run
-```
+**Install (first time)**
 
-Setup (Tizen Studio, certificate, Developer Mode), options and notes are in [`client/shells/tizen/README.md`](client/shells/tizen/README.md). On first start, enter the address of the Line server, for example `192.168.1.10:7337`. The whole interface works with the remote (arrows, Enter, Back). The TV build has no PDF reader (pdf.js needs a newer engine than Tizen 5.0); EPUB and comics work.
+1. Put the TV in Developer Mode: open **Apps**, type `12345` on the remote, turn **Developer mode** on, enter the IP address of the PC that will run Apps2Samsung as the host PC, then restart the TV.
+2. Build the package:
+
+   ```bash
+   cd client
+   npm install
+   npm run wgt      # builds the TV app and writes dist-tizen/Line.wgt (unsigned)
+   ```
+
+3. Open [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), pick the TV, choose a custom `.wgt` and select `client/dist-tizen/Line.wgt`. Keep the default certificate and install.
+4. Open Line on the TV and enter the address of your Line server (host and port, for example `192.168.1.10:7337`).
+
+"Author certificate not match" means an older Line signed with another certificate is installed: uninstall it first, then install again.
+
+The whole interface works with the remote (arrows, Enter, Back). The TV build has no PDF reader (pdf.js needs a newer engine than Tizen 5.0); EPUB and comics work.
+
+**Updates**
+
+The installed app is a small loader plus a copy of the interface. The server image also carries the current TV interface (served at `/tv/`). After you deploy a new server image, the TV shows **Update available** (Update now / Later) a few seconds after launch, or use **Settings > About > TV app > Check for updates**. Updating downloads the interface, checks it against the server's checksums, stores it on the TV and restarts the app; later launches start it from the TV without waiting for the network.
+
+Reinstall with Apps2Samsung only when the app says **A new TV app is needed** (the loader or the app manifest changed).
+
+**Troubleshooting**
+
+- The TV sends its errors (and failed page and chapter loads from the readers) to the server log: `docker logs line | grep tvlog`. The endpoint has no login, like the rest of the API; it is capped in size and rate.
+- If an update does not start (no first screen within 10 seconds, or an error before it), the app restarts on the previous version and says so; it does not offer that version again on its own (a manual check still does). **Settings > About > TV app > Use bundled version** drops downloaded updates.
+- Signing with your own Tizen Studio certificate instead (`npm run package:tizen`), setup and debugging are described in [`client/shells/tizen/README.md`](client/shells/tizen/README.md).
+
+This has not been tried on a real TV yet. Expect rough edges and please report them.
 
 ## Import a Komikku backup
 

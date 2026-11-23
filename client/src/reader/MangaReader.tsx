@@ -16,6 +16,7 @@ import { requestExtensionsTab } from '../ui/browse-intent'
 import { ScreenFrame, useApp, useKeys } from '../ui/app'
 import { Button, RangeSlider, Spinner, chapterLabel, errorText } from '../ui/components'
 import { focusKey } from '../ui/focus'
+import { rlog } from '../ui/transit/src/shell/remote-log'
 import {
   MODE_LABEL, NO_ZOOM, ProgressSaver, adjacentChapters, buildSlots, buildSpreads, clampView, isDouble,
   isPaged, isRtl, isZoomed, keyStep, lastPageOf, nearEnd, pageAtScroll, preloadIndexes, resumePage, slotOfPage,
@@ -70,6 +71,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
     const c = pageCache.current[chapterId]
     if (c) return c
     const p = manga.pages(chapterId).then(undefined, (e) => {
+      rlog('reader', 'chapter ' + chapterId + ' pages failed: ' + errorText(e), 'warn')
       // Offline: a downloaded chapter carries its own page list.
       const saved = offlineIndex.get(chapterKey(chapterId))
       if (saved && saved.pages) return saved.pages
@@ -98,7 +100,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
       const start = at === 'end' ? Math.max(0, pages.length - 1) : at === 'start' || !ch ? 0 : resumePage(ch, pages.length)
       setLoaded({ chapterId, pages, start })
       setPage(start)
-    }, (e) => setError(loadErrorText(e)))
+    }, (e) => { rlog('reader', 'chapter ' + chapterId + ' did not open: ' + errorText(e), 'error'); setError(loadErrorText(e)) })
   }
 
   useEffect(() => {
@@ -109,6 +111,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
     }, (e) => {
       // Offline: the downloaded chapters of this series are the chapter list.
       const saved = offlineIndex.chaptersOf(props.seriesId)
+      rlog('reader', 'chapter list of series ' + props.seriesId + ' failed: ' + errorText(e), 'warn')
       if (!saved.length) return setError(loadErrorText(e))
       const first = offlineIndex.get(chapterKey(props.chapterId))
       if (first && first.seriesTitle) setSeriesTitle(first.seriesTitle)
@@ -469,7 +472,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
         {loaded.pages.map((p, i) => (
           <div class="strip-page" key={loaded.chapterId + ':' + i} style={aspects[i] ? undefined : { minHeight: '80vh' }}>
             {i <= page + look.preload + 2
-              ? <img src={url(p)} alt="" onLoad={(e) => onAspect(i, e.currentTarget as HTMLImageElement)} />
+              ? <img src={url(p)} alt="" onLoad={(e) => onAspect(i, e.currentTarget as HTMLImageElement)} onError={() => rlog('reader', 'page image failed: ' + url(p), 'warn')} />
               : null}
           </div>
         ))}
@@ -486,7 +489,8 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
           >
             {(isRtl(mode) && sideways ? cur.pages.slice().reverse() : cur.pages).map((i) => (
               <img key={loaded.chapterId + ':' + i} class="page-img" src={url(loaded.pages[i])} alt=""
-                onLoad={(e) => onAspect(i, e.currentTarget as HTMLImageElement)} />
+                onLoad={(e) => onAspect(i, e.currentTarget as HTMLImageElement)}
+                onError={() => rlog('reader', 'page image failed: ' + url(loaded.pages[i]), 'warn')} />
             ))}
           </div>
         ) : cur ? (
