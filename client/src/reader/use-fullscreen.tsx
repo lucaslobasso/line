@@ -81,5 +81,5 @@ export function FullscreenButton(props: { fs: ReaderFullscreen }) {
 
 export function FullscreenChip(props: { fs: ReaderFullscreen }) {
   if (!props.fs.needsTap || props.fs.on) return null
-  return <button class="reader-fs-chip" onClick={props.fs.tap}>Tap for fullscreen</button>
+  return <button class="reader-fs-chip glass-pill" onClick={props.fs.tap}>Tap for fullscreen</button>
 }

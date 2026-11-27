@@ -1,5 +1,5 @@
-// Browse: Sources (with a language filter and global search) and Extensions (installed,
-// updates, available; install / update / uninstall; extension stores).
+// The Search tab (was Browse): Sources (search all of them, a language filter, open one to browse
+// it) and Extensions (installed, updates, available; install / update / uninstall; extension stores).
 
 import { useEffect, useState } from 'preact/hooks'
 import type { Extension, Source } from '../../api/types'
@@ -24,7 +24,7 @@ export function BrowseScreen() {
   }
   return (
     <div class="tab-screen">
-      <Header title="Browse">
+      <Header title="Search">
         <Button class="btn-icon btn-ghost" icon="globe" label="Languages" onClick={() => setLangSheet(true)} />
       </Header>
       <ChipTabs

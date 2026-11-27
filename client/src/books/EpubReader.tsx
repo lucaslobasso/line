@@ -253,7 +253,7 @@ export default function EpubReader(props: { active: boolean; book: Book }) {
           <Button first onClick={() => nav.back()}>Back</Button>
         </div>
       ) : null}
-      {ready && !menu ? <div class="reader-pageno">{pctText}</div> : null}
+      {ready && !menu ? <div class="reader-pageno glass-pill">{pctText}</div> : null}
       <FullscreenChip fs={fs} />
       {menu ? (
         <BookMenu

@@ -1,8 +1,11 @@
-// History: the last chapter read of each series, newest first. Opening resumes it.
+// History: the last chapter read of each series, newest first. Opening resumes it. A page on top
+// of the Manga tab (its History button), so it has a back button.
 
 import { useState } from 'preact/hooks'
 import type { HistoryItem } from '../../api/types'
-import { useApp } from '../app'
+import { ScreenFrame, useApp } from '../app'
+import type { Nav } from '../app'
+import type { MangaApi } from '../../api/types'
 import { loadJson, saveJson } from '../../store'
 import { ConfirmDialog } from '../Dialog'
 import { Button, Header, Loader, Message, Row, Sheet, TextField, chapterLabel, errorText, useAsync, useReactivated } from '../components'
@@ -12,6 +15,20 @@ import type { HistoryHidden } from './list-hide'
 
 const HIDDEN_KEY = 'history.hidden'
 import { GroupedByDay } from './Updates'
+
+/** Opens the reader where a history entry left off (also Home's "Continue reading"). */
+export function resumeHistory(manga: MangaApi, nav: Nav, toast: (t: string) => void, it: HistoryItem): void {
+  if (!it.chapter.isRead) {
+    nav.push({ name: 'reader', seriesId: it.series.id, chapterId: it.chapter.id })
+    return
+  }
+  // Finished: continue with the next chapter, like Tachiyomi's resume button.
+  manga.chapters(it.series.id).then((chs) => {
+    const next = chs.filter((c) => c.sourceOrder > it.chapter.sourceOrder && !c.isRead)
+      .sort((a, b) => a.sourceOrder - b.sourceOrder)[0]
+    nav.push({ name: 'reader', seriesId: it.series.id, chapterId: next ? next.id : it.chapter.id })
+  }, (e) => toast(errorText(e)))
+}
 
 export function HistoryScreen(props: { active: boolean }) {
   const { manga, nav, toast } = useApp()
@@ -24,26 +41,15 @@ export function HistoryScreen(props: { active: boolean }) {
   // Coming back from the reader: show the new position.
   useReactivated(props.active, list.reload)
 
-  const resume = (it: HistoryItem) => {
-    if (!it.chapter.isRead) {
-      nav.push({ name: 'reader', seriesId: it.series.id, chapterId: it.chapter.id })
-      return
-    }
-    // Finished: continue with the next chapter, like Tachiyomi's resume button.
-    manga.chapters(it.series.id).then((chs) => {
-      const next = chs.filter((c) => c.sourceOrder > it.chapter.sourceOrder && !c.isRead)
-        .sort((a, b) => a.sourceOrder - b.sourceOrder)[0]
-      nav.push({ name: 'reader', seriesId: it.series.id, chapterId: next ? next.id : it.chapter.id })
-    }, (e) => toast(errorText(e)))
-  }
+  const resume = (it: HistoryItem) => resumeHistory(manga, nav, toast, it)
 
   const all = list.data || []
   const open = visibleHistory(all, hidden, '')
   const shown = visibleHistory(all, hidden, query)
 
   return (
-    <div class="tab-screen">
-      <Header title="History">
+    <ScreenFrame active={props.active}>
+      <Header back title="History">
         <Button class="btn-sm btn-danger" icon="trash" disabled={!open.length} onClick={() => setConfirmClear(true)}>Clear all</Button>
       </Header>
       {open.length ? (
@@ -86,6 +92,6 @@ export function HistoryScreen(props: { active: boolean }) {
           onConfirm={() => { setConfirmClear(false); setHidden(clearHistory(all, hidden)); setQuery('') }}
         />
       ) : null}
-    </div>
+    </ScreenFrame>
   )
 }

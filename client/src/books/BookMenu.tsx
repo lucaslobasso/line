@@ -26,7 +26,7 @@ export function BookMenu(props: {
 }) {
   return (
     <div class="reader-menu" onClick={props.onClose}>
-      <div class="reader-top" onClick={(e) => e.stopPropagation()}>
+      <div class="reader-top glass-bar glass-bar-top" onClick={(e) => e.stopPropagation()}>
         <Button class="btn-icon btn-ghost" icon="chevron-left" label="Back" onClick={props.onBack} />
         <div class="reader-titles">
           <div class="reader-title no-liga">{props.title}</div>
@@ -35,7 +35,7 @@ export function BookMenu(props: {
         {props.actions}
         {props.fs && props.fs.supported ? <FullscreenButton fs={props.fs} /> : null}
       </div>
-      <div class="reader-bottom" onClick={(e) => e.stopPropagation()}>
+      <div class="reader-bottom glass-bar glass-glow" onClick={(e) => e.stopPropagation()}>
         {props.bottomStart}
         <div class="reader-slider">
           <span class="reader-slider-label tnum">{props.rtl ? props.rightLabel : props.leftLabel}</span>

@@ -49,7 +49,7 @@ export function BooksScreen(props: { active?: boolean }) {
         <Header title="Books" />
         <Message icon="offline" text="Books need the Line server; it did not answer (manga still works through the proxy)." />
         {offlineIndex.books().length
-          ? <Message text="Downloaded books are listed under More > Offline." />
+          ? <Message text="Downloaded books are listed under Settings > Offline." />
           : null}
       </div>
     )

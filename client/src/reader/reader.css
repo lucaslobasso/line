@@ -2,12 +2,21 @@
    the transit-ui tokens; book text (EPUB, in its iframe) uses --font-reading (epub-prefs.ts).
    Only transform and opacity animate. Chromium 63 safe. */
 
-.reader { background: #000; }
-.reader.bg-gray { background: #26262b; }
-.reader.bg-white { background: #fff; }
-.reader.bg-white .transition-box, .reader.bg-white .reader-msg { color: #111; }
-.reader.bg-white .transition-label { color: #555; }
-.reader-dim { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #000; pointer-events: none; will-change: opacity; }
+/* Page backgrounds the reader picks (Reader settings > Background) and the ink on the white one:
+   fixed paper colours, whatever the theme. */
+:root {
+  --paper-black: #000;
+  --paper-gray: #26262b;
+  --paper-white: #fff;
+  --paper-ink: #111;
+  --paper-ink-2: #555;
+}
+.reader { background: var(--paper-black); }
+.reader.bg-gray { background: var(--paper-gray); }
+.reader.bg-white { background: var(--paper-white); }
+.reader.bg-white .transition-box, .reader.bg-white .reader-msg { color: var(--paper-ink); }
+.reader.bg-white .transition-label { color: var(--paper-ink-2); }
+.reader-dim { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: var(--paper-black); pointer-events: none; will-change: opacity; }
 .reader .stage, .reader .strip { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 
 .stage { overflow: hidden; touch-action: none; }
@@ -57,25 +66,25 @@
 
 .reader-pageno {
   position: absolute; left: 50%; bottom: 0.9rem;
-  padding: 0.2rem 1rem; border-radius: var(--r-pill);
-  background: rgba(0, 0, 0, 0.6); color: var(--text-2); font-size: var(--fs-xs);
+  padding: 0.3rem 1.1rem;
+  color: var(--text-2); font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
   transform: translateX(-50%);
   pointer-events: none;
 }
 
-/* ---- menu: top bar (back, titles, mode) and bottom bar (chapters, page slider) ---------- */
+/* ---- menu: top bar (back, titles, mode) and bottom bar (chapters, page slider) ----------
+   Acrylic bars (transit-ui .glass-bar): the page shows through, blurred on the web. */
 
 .reader-menu { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: var(--z-sticky); }
 .reader-top, .reader-bottom {
   position: absolute; left: 0; right: 0;
   display: flex; align-items: center;
   padding: var(--s2) var(--pad);
-  background: rgba(var(--bg-rgb), 0.94);
   animation: t-fade-in var(--dur-2) var(--ease-out);
 }
-.reader-top { top: 0; box-shadow: inset 0 -0.1rem 0 var(--line); }
-.reader-bottom { bottom: 0; padding-bottom: var(--s3); box-shadow: inset 0 0.1rem 0 var(--line); }
+.reader-top { top: 0; }
+.reader-bottom { bottom: 0; padding-bottom: var(--s3); }
 .reader-top > .btn, .reader-bottom > .btn { flex: none; }
 .reader-top > .btn + .btn { margin-left: var(--s1); }
 .reader-top .btn.is-on { color: var(--accent); }
@@ -104,11 +113,11 @@
 .rs-slider { display: flex; align-items: center; padding: var(--s2) var(--s3); color: var(--text-2); }
 .rs-slider .slider { flex: 1 1 auto; width: auto; min-width: 0; margin: 0 var(--s3); }
 .rs-value { flex: none; min-width: 3.2em; text-align: right; font-size: var(--fs-sm); }
-.rs-swatch { display: inline-block; width: 0.9em; height: 0.9em; margin-right: 0.45em; vertical-align: -0.1em; border-radius: 50%; border: 0.1rem solid var(--line-strong, rgba(255, 255, 255, 0.35)); }
-.rs-swatch.sw-black { background: #000; }
-.rs-swatch.sw-gray { background: #26262b; }
-.rs-swatch.sw-white { background: #fff; }
-.rs-swatch.sw-auto { background: linear-gradient(90deg, #000 50%, #fff 50%); }
+.rs-swatch { display: inline-block; width: 0.9em; height: 0.9em; margin-right: 0.45em; vertical-align: -0.1em; border-radius: 50%; border: 0.1rem solid var(--glass-strong); }
+.rs-swatch.sw-black { background: var(--paper-black); }
+.rs-swatch.sw-gray { background: var(--paper-gray); }
+.rs-swatch.sw-white { background: var(--paper-white); }
+.rs-swatch.sw-auto { background: linear-gradient(90deg, var(--paper-black) 50%, var(--paper-white) 50%); }
 .rs-read { color: var(--muted); }
 .rs-flags { display: flex; align-items: center; }
 .rs-flag { margin-left: var(--s2); color: var(--accent); }
@@ -117,8 +126,8 @@
 
 .reader-fs-chip {
   position: absolute; left: 50%; top: 0.9rem; z-index: var(--z-sticky);
-  padding: 0.35rem 1.1rem; border: 0; border-radius: var(--r-pill);
-  background: rgba(0, 0, 0, 0.7); color: var(--text); font: inherit; font-size: var(--fs-xs);
+  padding: 0.35rem 1.1rem; border: 0;
+  color: var(--text); font: inherit; font-size: var(--fs-xs);
   transform: translateX(-50%);
   cursor: pointer;
 }

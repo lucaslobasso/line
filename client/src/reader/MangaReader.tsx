@@ -452,7 +452,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
     body = (
       <div class="reader-msg">
         <p>{error}</p>
-        {isSourceMissing(error) ? <Button first icon="extension" onClick={() => { requestExtensionsTab(); nav.tab('browse') }}>Open Extensions</Button> : null}
+        {isSourceMissing(error) ? <Button first icon="extension" onClick={() => { requestExtensionsTab(); nav.tab('search') }}>Open Extensions</Button> : null}
         <Button first={!isSourceMissing(error)} onClick={() => openChapter(loaded ? loaded.chapterId : props.chapterId, 'resume')}>Retry</Button>
         <Button onClick={() => nav.back()}>Back</Button>
       </div>
@@ -507,7 +507,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
       {body}
       {dim > 0 ? <div class="reader-dim" style={{ opacity: dim }} /> : null}
       {look.pageNumber && loaded && count && !menu ? (
-        <div class="reader-pageno">{isPaged(mode) ? shownPage || '–' : page + 1} / {count}</div>
+        <div class="reader-pageno glass-pill">{isPaged(mode) ? shownPage || '–' : page + 1} / {count}</div>
       ) : null}
       {menu ? (
         <ReaderMenu
@@ -667,7 +667,7 @@ function ReaderMenu(props: {
   // focuses it when the menu opens); Up goes to the top bar, Left / Right step pages.
   return (
     <div class="reader-menu" onClick={props.onClose}>
-      <div class="reader-top" onClick={(e) => e.stopPropagation()}>
+      <div class="reader-top glass-bar glass-bar-top" onClick={(e) => e.stopPropagation()}>
         <Button class="btn-icon btn-ghost" icon="chevron-left" label="Back" onClick={props.onBack} />
         <div class="reader-titles">
           <div class="reader-title">{props.title}</div>
@@ -679,7 +679,7 @@ function ReaderMenu(props: {
         {props.fs.supported ? <FullscreenButton fs={props.fs} /> : null}
         <Button class="btn-icon btn-ghost" icon="settings" label="Reader settings" onClick={props.onSettings} />
       </div>
-      <div class="reader-bottom" onClick={(e) => e.stopPropagation()}>
+      <div class="reader-bottom glass-bar glass-glow" onClick={(e) => e.stopPropagation()}>
         <Button class="btn-icon" icon="chevron-left" label={rtl ? 'Next chapter' : 'Previous chapter'}
           disabled={rtl ? !props.hasNext : !props.hasPrev} onClick={rtl ? props.onNextChapter : props.onPrevChapter} />
         <div class="reader-slider">
