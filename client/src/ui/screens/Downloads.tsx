@@ -1,6 +1,6 @@
 // Downloads: Suwayomi's download queue (chapters being fetched to the server). Polls every
 // 1.5 s while the screen is shown; a poll that changes nothing does not re-render. The device's
-// own offline storage is a separate list (More > Offline), linked from here.
+// own offline storage is a separate list (Settings > Offline), linked from here.
 
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { DownloadItem, DownloadStatus } from '../../api/types'
@@ -105,7 +105,7 @@ export function DownloadsScreen(props: { active: boolean }) {
         ) : null}
         {status && items.length ? (
           <p class="hint">
-            These are chapters being fetched to the server. Chapters stored on this device are under More &gt; Offline.
+            These are chapters being fetched to the server. Chapters stored on this device are under Settings &gt; Offline.
           </p>
         ) : null}
         {error && status ? <p class="hint">Cannot reach the server, retrying: {error}</p> : null}

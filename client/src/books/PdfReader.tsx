@@ -215,7 +215,7 @@ export default function PdfReader(props: { active: boolean; book: Book }) {
     <div class="reader-body">
       {body}
       {doc && busy ? <div class="reader-busy"><span class="spinner spinner-sm" /></div> : null}
-      {doc && !menu ? <div class="reader-pageno">{page + 1} / {count}</div> : null}
+      {doc && !menu ? <div class="reader-pageno glass-pill">{page + 1} / {count}</div> : null}
       <FullscreenChip fs={fs} />
       {menu ? (
         <BookMenu

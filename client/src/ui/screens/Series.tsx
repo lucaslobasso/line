@@ -161,7 +161,7 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
       <ScreenFrame active={props.active}>
         <Header back title="Series" />
         <Message error text={error} first={!isSourceMissing(error)} onRetry={() => { setError(''); refresh(true) }}>
-          {isSourceMissing(error) ? <Button first icon="extension" onClick={() => { requestExtensionsTab(); nav.tab('browse') }}>Open Extensions</Button> : null}
+          {isSourceMissing(error) ? <Button first icon="extension" onClick={() => { requestExtensionsTab(); nav.tab('search') }}>Open Extensions</Button> : null}
         </Message>
       </ScreenFrame>
     )
@@ -190,6 +190,8 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
 
   return (
     <ScreenFrame active={props.active}>
+      {/* The cover, blown up and blurred behind the header: colour for the glass on top. */}
+      <div class="cover-backdrop" aria-hidden="true"><Cover path={series.coverPath} title="" width={160} /></div>
       <Header back title={series.title}>
         <Button class="btn-icon btn-ghost" icon="refresh" label="Refresh from source" onClick={() => refresh(true)} disabled={refreshing} />
         <Button class="btn-icon btn-ghost" icon="more-vertical" label="More" onClick={() => setSheet('more')} />

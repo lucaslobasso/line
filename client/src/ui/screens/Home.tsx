@@ -1,0 +1,127 @@
+// Home tab: rows of what to read next, from data Line already loads (no new server calls).
+// "Continue reading" (manga in progress from History, then books in progress), "Recent updates"
+// (the newest chapter of each series from Updates) and "Recently added" books. Row picking lives
+// in home-rows.ts; each row links to its full page (History, Updates, Books).
+
+import type { ComponentChildren } from 'preact'
+import type { Book, HistoryItem } from '../../api/types'
+import { loadJson } from '../../store'
+import { useApp } from '../app'
+import { Button, Cover, Header, Message, Spinner, chapterLabel, useAsync, useFirstFocus, useReactivated } from '../components'
+import { ROW_MAX, booksInProgress, chapterProgress, continueReading, recentUpdates } from '../home-rows'
+import { BookCard } from './Books'
+import { resumeHistory } from './History'
+import { sanitizeUpdates, visibleUpdates } from './list-hide'
+import type { UpdatesHidden } from './list-hide'
+import { HIDDEN_KEY as UPDATES_HIDDEN_KEY } from './Updates'
+
+export function HomeScreen(props: { active: boolean }) {
+  const { manga, companion, companionOk, booksEnabled, profile, nav, toast } = useApp()
+  const books = companionOk && booksEnabled
+  const history = useAsync(() => manga.history(40), [manga])
+  const updates = useAsync(() => manga.updates(60), [manga])
+  const recent = useAsync(() => (books ? companion.books({ sort: 'recent' }) : Promise.resolve([] as Book[])), [companion, books, profile])
+  const added = useAsync(() => (books ? companion.books({ sort: 'added' }) : Promise.resolve([] as Book[])), [companion, books, profile])
+  // The tab stays mounted: back from a reader or another tab, refresh the rows in place.
+  useReactivated(props.active, () => {
+    history.reload()
+    updates.reload()
+    recent.reload()
+    added.reload()
+  })
+
+  const reading = continueReading(history.data || [])
+  const readingBooks = booksInProgress(recent.data || [])
+  // Not what Clear / Remove hid on Updates (same list as the Updates page).
+  const newest = recentUpdates(visibleUpdates(updates.data || [], sanitizeUpdates(loadJson<UpdatesHidden>(UPDATES_HIDDEN_KEY)), 'all'))
+  const newBooks = (added.data || []).slice(0, ROW_MAX)
+  const loading = history.loading && !history.data
+  const ready = !!history.data || !!history.error
+  useFirstFocus(ready && !loading, props.active)
+  const empty = ready && !reading.length && !readingBooks.length && !newest.length && !newBooks.length
+
+  let firstDone = false
+  const first = () => {
+    if (firstDone) return false
+    firstDone = true
+    return true
+  }
+  return (
+    <div class="tab-screen">
+      <Header title="Home" />
+      <div class="page home" data-vscroll="">
+        {loading ? <Spinner /> : null}
+        {empty ? (
+          <Message icon="home" title="Nothing to continue yet" text="Add series from Search, then read a chapter: it shows up here, with new chapters.">
+            <Button primary first icon="search" onClick={() => nav.tab('search')}>Search sources</Button>
+          </Message>
+        ) : null}
+        {reading.length || readingBooks.length ? (
+          <Shelf title="Continue reading" link="History" onLink={() => nav.push({ name: 'history' })}>
+            {reading.map((it) => (
+              <ResumeCard key={'m' + it.series.id} item={it} first={first()} onOpen={() => resumeHistory(manga, nav, toast, it)} />
+            ))}
+            {readingBooks.map((b) => (
+              <BookCard key={'b' + b.id} book={b} onSelect={() => nav.push({ name: 'book', id: b.id })} />
+            ))}
+          </Shelf>
+        ) : null}
+        {newest.length ? (
+          <Shelf title="Recent updates" link="Updates" onLink={() => nav.push({ name: 'updates' })}>
+            {newest.map((u) => (
+              <MangaCard key={u.item.chapter.id} title={u.item.series.title} path={u.item.series.coverPath} first={first()}
+                sub={chapterLabel(u.item.chapter)} badge={u.count > 1 ? '+' + u.count : 'New'}
+                onOpen={() => nav.push({ name: 'reader', seriesId: u.item.series.id, chapterId: u.item.chapter.id })} />
+            ))}
+          </Shelf>
+        ) : null}
+        {newBooks.length ? (
+          <Shelf title="Recently added books" link="Books" onLink={() => nav.tab('books')}>
+            {newBooks.map((b) => (
+              <BookCard key={b.id} book={b} onSelect={() => nav.push({ name: 'book', id: b.id })} />
+            ))}
+          </Shelf>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+function Shelf(props: { title: string; link: string; onLink: () => void; children: ComponentChildren }) {
+  return (
+    <section class="shelf">
+      <div class="shelf-head">
+        <h2 class="shelf-title">{props.title}</h2>
+        <Button class="btn-sm btn-ghost" label={'All ' + props.link.toLowerCase()} onClick={props.onLink}>{props.link}</Button>
+      </div>
+      <div class="shelf-row" data-hscroll="">{props.children}</div>
+    </section>
+  )
+}
+
+/** A series in progress: cover, progress through the chapter, the chapter to continue. */
+function ResumeCard(props: { item: HistoryItem; first: boolean; onOpen: () => void }) {
+  const it = props.item
+  const pct = Math.round(chapterProgress(it) * 100)
+  return (
+    <MangaCard title={it.series.title} path={it.series.coverPath} first={props.first} pct={pct}
+      sub={(it.chapter.isRead ? 'Next after ' : '') + chapterLabel(it.chapter)}
+      badge={it.series.unreadCount ? String(it.series.unreadCount) : undefined} onOpen={props.onOpen} />
+  )
+}
+
+function MangaCard(props: { title: string; path: string; sub: string; badge?: string; pct?: number; first: boolean; onOpen: () => void }) {
+  return (
+    <div class="card" data-f="" data-f-first={props.first ? '' : undefined} tabIndex={-1} onClick={props.onOpen}>
+      <Cover path={props.path} title={props.title}>
+        {props.pct ? <div class="card-shade" /> : null}
+        {props.pct ? <div class="progress card-progress"><div class="progress-fill" style={{ width: props.pct + '%' }} /></div> : null}
+        {props.badge ? <div class="card-badges"><span class="badge badge-accent">{props.badge}</span></div> : null}
+      </Cover>
+      <div class="card-meta">
+        <div class="card-title">{props.title}</div>
+        <div class="card-sub">{props.sub}</div>
+      </div>
+    </div>
+  )
+}

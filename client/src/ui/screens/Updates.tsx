@@ -1,9 +1,10 @@
-// Updates: newest chapters of library series, grouped by day, and "Update library".
+// Updates: newest chapters of library series, grouped by day, and "Update library". A page on
+// top of the Manga tab (its Updates button), so it has a back button.
 
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import type { ChapterWithSeries, LibraryUpdateProgress } from '../../api/types'
-import { useApp } from '../app'
+import { ScreenFrame, useApp } from '../app'
 import { loadJson, saveJson } from '../../store'
 import {
   Button, ChipTabs, Header, Loader, Message, Row, Sheet, chapterLabel, errorText, relativeDate, useAsync, useReactivated,
@@ -19,7 +20,7 @@ const PAGE = 120
 export function UpdatesScreen(props: { active: boolean }) {
   const { manga, nav, toast } = useApp()
   const list = useAsync(() => manga.updates(PAGE), [manga])
-  // The tab stays mounted: coming back to it (or from the reader), show the new read state.
+  // Coming back to it (from the reader or a series), show the new read state.
   useReactivated(props.active, list.reload)
   const [progress, setProgress] = useState<LibraryUpdateProgress | null>(null)
   const [menu, setMenu] = useState<ChapterWithSeries | null>(null)
@@ -80,8 +81,8 @@ export function UpdatesScreen(props: { active: boolean }) {
 
   const running = progress && progress.running
   return (
-    <div class="tab-screen">
-      <Header title="Updates" subtitle={running ? 'Updating ' + progress!.finished + ' / ' + (progress!.total || '…') : undefined}>
+    <ScreenFrame active={props.active}>
+      <Header back title="Updates" subtitle={running ? 'Updating ' + progress!.finished + ' / ' + (progress!.total || '…') : undefined}>
         <Button class="btn-sm" icon="refresh" first onClick={update} disabled={!!running}>
           {running ? 'Updating…' : 'Update library'}
         </Button>
@@ -140,7 +141,7 @@ export function UpdatesScreen(props: { active: boolean }) {
           </div>
         </Sheet>
       ) : null}
-    </div>
+    </ScreenFrame>
   )
 }
 

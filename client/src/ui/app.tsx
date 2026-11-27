@@ -27,6 +27,7 @@ import { Connect } from './screens/Connect'
 import { DownloadsScreen } from './screens/Downloads'
 import { GlobalSearch } from './screens/GlobalSearch'
 import { HistoryScreen } from './screens/History'
+import { HomeScreen } from './screens/Home'
 import { LibraryScreen } from './screens/Library'
 import { SeriesScreen } from './screens/Series'
 import { SettingsScreen } from './screens/Settings'
@@ -38,10 +39,10 @@ import { inShell, rememberMainFocus } from './transit/src/focus-shell'
 import { configureRemoteLog } from './transit/src/shell/remote-log'
 import { markReady } from './transit/src/shell/shell'
 import { Nav as ShellNav } from './transit/src/Nav'
-import type { NavItem } from './transit/src/Nav'
+import type { NavStatus } from './transit/src/Nav'
 import markSvg from './transit/mark.svg?raw'
 import { installKeysMode } from './transit/src/keys-mode'
-import { TAB_ORDER, startTab } from './tabs'
+import { TAB_ORDER, barOrder, navItems, startTab } from './tabs'
 import { UpdateHost } from './update'
 import type { Tab } from './tabs'
 
@@ -54,8 +55,12 @@ export type Route =
   | { name: 'series'; id: number }
   | { name: 'source'; id: string; query?: string; latest?: boolean }
   | { name: 'search'; query: string }
-  /** The server's download queue (opened from Updates and More > Offline). */
+  /** The server's download queue (opened from Updates and Settings > Offline). */
   | { name: 'downloads' }
+  /** New chapters of library series (the Manga tab's Updates button). */
+  | { name: 'updates' }
+  /** The last chapter read of each series (the Manga tab's History button). */
+  | { name: 'history' }
   | { name: 'reader'; seriesId: number; chapterId: number }
   /** A book from the Line companion. BookScreen (src/books/) picks the reader by format. */
   | { name: 'book'; id: string }
@@ -89,6 +94,8 @@ export interface AppCtx {
   setPrefs(p: ReaderPrefs): void
   nav: Nav
   toast(text: string): void
+  /** Unread chapters fetched since Updates was last opened (the Manga tab and Updates button badge). */
+  newChapters: number
 }
 
 const Ctx = createContext<AppCtx | null>(null)
@@ -248,20 +255,9 @@ export function ScreenFrame(props: { active: boolean; class?: string; children: 
   )
 }
 
-function navItems(newChapters: number, booksEnabled: boolean): NavItem[] {
-  return [
-    { id: 'library', label: 'Library', icon: 'library' },
-    { id: 'updates', label: 'Updates', icon: 'updates', badge: newChapters },
-    { id: 'history', label: 'History', icon: 'history' },
-    { id: 'browse', label: 'Browse', icon: 'browse' },
-    { id: 'books', label: 'Books', icon: 'book', hidden: !booksEnabled },
-  ]
-}
-const NAV_FOOT: NavItem[] = [{ id: 'settings', label: 'More', icon: 'settings' }]
-
 /** The tab whose nav item is lit: the ROOT of the stack, so it stays lit on pages opened from it. */
 export function tabOf(r: Route): Tab {
-  return r.name === 'tabs' ? r.tab : 'library'
+  return r.name === 'tabs' ? r.tab : 'home'
 }
 
 /** Routes that take the whole screen: the nav hides (`.nav-off` on `.app-shell`). */
@@ -304,7 +300,7 @@ function TabsRoot(props: { active: boolean; tab: Tab }) {
       if (usable) rememberMainFocus(back)
       return
     }
-    // Switched from inside the content (e.g. "Browse sources" on an empty library): focus sits
+    // Switched from inside the content (e.g. "Search sources" on an empty library): focus sits
     // on an element that is now hidden. Go to this tab's last element, else its start.
     if (!document.documentElement.classList.contains('keys')) return
     if (!f || !isShown(f)) {
@@ -317,10 +313,9 @@ function TabsRoot(props: { active: boolean; tab: Tab }) {
       <div class="tab-panes" ref={panes}>
       {TAB_ORDER.filter((id) => seen.indexOf(id) >= 0).map((id) => (
         <div key={id} class={'tab-pane' + (id === t ? '' : ' tab-pane-hidden')} data-tab={id}>
-          {id === 'library' ? <LibraryScreen active={on(id)} />
-            : id === 'updates' ? <UpdatesScreen active={on(id)} />
-            : id === 'history' ? <HistoryScreen active={on(id)} />
-            : id === 'browse' ? <BrowseScreen />
+          {id === 'home' ? <HomeScreen active={on(id)} />
+            : id === 'manga' ? <LibraryScreen active={on(id)} />
+            : id === 'search' ? <BrowseScreen />
             : id === 'books' ? <BooksScreen active={on(id)} />
             : <SettingsScreen active={on(id)} />}
         </div>
@@ -331,7 +326,7 @@ function TabsRoot(props: { active: boolean; tab: Tab }) {
   )
 }
 
-/** When the Updates tab was last opened (ms): its badge counts unread chapters fetched since. */
+/** When Updates was last opened (ms): the Manga badge counts unread chapters fetched since. */
 const UPDATES_SEEN = 'updatesSeen'
 const WEEK = 7 * 86400000
 
@@ -340,16 +335,21 @@ function Main(props: {
   setServer(url: string | null): void
   companionOk: boolean
   booksEnabled: boolean
-  /** No server answered but downloads exist: open on More > Offline. */
+  /** No server answered but downloads exist: open on Settings > Offline. */
   offlineOnly?: boolean
 }) {
   const manga = useMemo(() => new SuwayomiApi(props.server, isTizen && props.companionOk), [props.server, props.companionOk])
   const [profile, setProfileState] = useState(loadProfile)
   const companion = useMemo(() => new CompanionApi(props.server, profile), [props.server, profile])
   const [prefs, setPrefsState] = useState(loadReaderPrefs)
-  const [stack, setStack] = useState<Entry[]>([{ key: 0, route: { name: 'tabs', tab: props.offlineOnly ? 'settings' : startTab(location.search) } }])
+  const [start] = useState(() => (props.offlineOnly ? { tab: 'settings' as Tab } : startTab(location.search)))
+  const [stack, setStack] = useState<Entry[]>(() => {
+    const root: Entry = { key: 0, route: { name: 'tabs', tab: start.tab } }
+    // A legacy ?tab=updates / ?tab=history: the Manga tab with that page on top.
+    return start.open ? [root, { key: 1, route: { name: start.open } }] : [root]
+  })
   const stackRef = useRef(stack)
-  const nextKey = useRef(1)
+  const nextKey = useRef(2)
   const useHistory = !isTizen
 
   const nav = useMemo<Nav & { pop(): void }>(() => {
@@ -403,12 +403,14 @@ function Main(props: {
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
+  // The page opened on top at start (legacy ?tab=updates) gets its history entry, so Back returns to Manga.
+  useEffect(() => { if (useHistory && start.open) history.pushState({ companion: true }, '') }, [])
 
   useKeys((a) => {
     if (a !== 'back') return false
     const s = stackRef.current
-    if (s.length <= 1 && s[0].route.name === 'tabs' && (s[0].route as { tab: Tab }).tab !== 'library') {
-      nav.tab('library')
+    if (s.length <= 1 && s[0].route.name === 'tabs' && (s[0].route as { tab: Tab }).tab !== 'home') {
+      nav.tab('home')
       return true
     }
     nav.back()
@@ -441,8 +443,8 @@ function Main(props: {
 
   const current = tabOf(stack[0].route)
 
-  // Updates badge: unread chapters fetched since the Updates tab was last opened (one small
-  // query at start and every 15 minutes; opening the tab clears it).
+  // Updates badge (on Manga and its Updates button): unread chapters fetched since Updates was
+  // last opened (one small query at start and every 15 minutes; opening Updates clears it).
   const [newChapters, setNewChapters] = useState(0)
   useEffect(() => {
     if (props.offlineOnly) return
@@ -451,7 +453,7 @@ function Main(props: {
       const seen = loadJson<number>(UPDATES_SEEN) || Date.now() - WEEK
       manga.updates(100).then((items) => {
         if (!live) return
-        // Not what Clear / Remove hid on the Updates tab (same logic as the list).
+        // Not what Clear / Remove hid on Updates (same logic as the list).
         const hidden = sanitizeUpdates(loadJson<UpdatesHidden>(UPDATES_HIDDEN_KEY))
         setNewChapters(visibleUpdates(items, hidden, 'unread').filter((it) => it.chapter.fetchedAt > seen).length)
       }, () => undefined)
@@ -460,11 +462,31 @@ function Main(props: {
     const timer = window.setInterval(check, 15 * 60000)
     return () => { live = false; window.clearInterval(timer) }
   }, [manga, props.offlineOnly])
+  const onUpdates = stack[stack.length - 1].route.name === 'updates'
   useEffect(() => {
-    if (current !== 'updates') return
+    if (!onUpdates) return
     saveJson(UPDATES_SEEN, Date.now())
     setNewChapters(0)
-  }, [current])
+  }, [onUpdates])
+
+  // ---- nav footer: Settings and the server state (the profile lives in Settings) ----
+  // The browser going offline wins; otherwise what the start-up probe found.
+  const [netOnline, setNetOnline] = useState(() => navigator.onLine !== false)
+  useEffect(() => {
+    const on = () => setNetOnline(true)
+    const off = () => setNetOnline(false)
+    window.addEventListener('online', on)
+    window.addEventListener('offline', off)
+    return () => {
+      window.removeEventListener('online', on)
+      window.removeEventListener('offline', off)
+    }
+  }, [])
+  const serverUp = netOnline && !props.offlineOnly
+  const status: NavStatus = {
+    online: serverUp,
+    text: !serverUp ? 'Server offline' : props.companionOk ? 'Line server online' : 'Suwayomi online',
+  }
 
   const onTab = (id: string, info: { reselect: boolean }) => {
     const s = stackRef.current
@@ -501,17 +523,22 @@ function Main(props: {
     },
     nav,
     toast,
+    newChapters,
   }
+  const navTabs = navItems(newChapters, props.booksEnabled)
   const top = stack.length - 1
   return (
     <Ctx.Provider value={ctx}>
       <div class={'app-shell' + (isImmersive(stack[top].route) ? ' nav-off' : '')}>
         <ShellNav
           brand={{ name: 'Line', markSvg }}
-          items={navItems(newChapters, props.booksEnabled)}
-          footerItems={NAV_FOOT}
+          items={navTabs.items}
+          footerItems={navTabs.foot}
+          barOrder={barOrder(navTabs)}
+          status={status}
           current={current}
           onSelect={onTab}
+          variant="glass"
         />
         <div class="app-stage">
           {stack.map((e, i) => {
@@ -522,6 +549,8 @@ function Main(props: {
               case 'series': return <SeriesScreen key={e.key} active={active} id={r.id} />
               case 'source': return <SourceScreen key={e.key} active={active} id={r.id} query={r.query} latest={r.latest} />
               case 'downloads': return <DownloadsScreen key={e.key} active={active} />
+              case 'updates': return <UpdatesScreen key={e.key} active={active} />
+              case 'history': return <HistoryScreen key={e.key} active={active} />
               case 'search': return <GlobalSearch key={e.key} active={active} query={r.query} />
               case 'reader': return <MangaReader key={e.key} active={active} seriesId={r.seriesId} chapterId={r.chapterId} />
               case 'book': return <BookScreen key={e.key} active={active} id={r.id} />

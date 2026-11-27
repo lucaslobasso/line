@@ -29,7 +29,7 @@ describe('epub prefs', () => {
     const r = epubRules({ fontSize: 100, theme: 'sepia', margin: 'wide', lineHeight: 1.7 })
     expect(r.body['padding-left']).toBe('96px !important')
     expect(r.body['line-height']).toBe('1.7 !important')
-    expect(r.body.background).toContain('#f1e6cf')
+    expect(r.body.background).toContain('#fefee3')
   })
 
   it('sets book text in the reading serif, never the UI font', () => {

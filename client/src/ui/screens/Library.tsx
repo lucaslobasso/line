@@ -1,5 +1,6 @@
-// Library: categories as tabs; cover grid, compact grid or list; filters, sort, and a continue
-// button for series in progress.
+// Manga (the library): categories as tabs; cover grid, compact grid or list; filters, sort, and
+// a continue button for series in progress. Top right: Updates (new chapters, with the badge) and
+// History, pages pushed on top of this tab.
 
 import { useState } from 'preact/hooks'
 import type { Category, Series } from '../../api/types'
@@ -27,7 +28,7 @@ const SIZES: { size: LibrarySize; label: string }[] = [
 ]
 
 export function LibraryScreen(props: { active: boolean }) {
-  const { manga, nav, toast } = useApp()
+  const { manga, nav, toast, newChapters } = useApp()
   const data = useAsync(() => Promise.all([manga.categories(), manga.library()]), [manga])
   // The tab stays mounted: back from a series or another tab, refresh unread counts in place.
   useReactivated(props.active, data.reload)
@@ -63,8 +64,8 @@ export function LibraryScreen(props: { active: boolean }) {
     const filtered = filters > 0 || !!query.trim()
     body = all.length === 0
       ? (
-        <Message icon="library" title="Your library is empty" text="Find series in Browse and add them.">
-          <Button primary first icon="browse" onClick={() => nav.tab('browse')}>Browse sources</Button>
+        <Message icon="library" title="Your library is empty" text="Find series in Search and add them.">
+          <Button primary first icon="search" onClick={() => nav.tab('search')}>Search sources</Button>
         </Message>
       )
       : shown.length === 0
@@ -99,7 +100,7 @@ export function LibraryScreen(props: { active: boolean }) {
   const curMode = MODES.filter((m) => m.mode === view.mode)[0]
   return (
     <div class="tab-screen">
-      <Header title="Library" subtitle={data.data ? data.data[1].length + ' series' : undefined}>
+      <Header title="Manga" subtitle={data.data ? data.data[1].length + ' series' : undefined}>
         <Button class="btn-icon btn-ghost" icon="search" label="Search library" onClick={() => setSearching(!searching)} />
         <Button class="btn-icon btn-ghost" icon={curMode.icon} label={curMode.label + ' (change display)'}
           onClick={() => setView(Object.assign({}, view, { mode: nextMode.mode }))} />
@@ -109,6 +110,13 @@ export function LibraryScreen(props: { active: boolean }) {
           {filters ? <span class="badge badge-accent btn-badge tnum">{filters}</span> : null}
         </span>
         <Button class="btn-icon btn-ghost" icon="refresh" label="Reload" onClick={data.reload} />
+        <span class="header-sep" aria-hidden="true" />
+        <span class="btn-wrap">
+          <Button class="btn-sm btn-collapse" icon="updates" fk="manga-updates"
+            label={newChapters ? 'Updates, ' + newChapters + ' new' : 'Updates'} onClick={() => nav.push({ name: 'updates' })}>Updates</Button>
+          {newChapters ? <span class="badge badge-accent btn-badge btn-badge-corner tnum">{newChapters > 99 ? '99+' : newChapters}</span> : null}
+        </span>
+        <Button class="btn-sm btn-collapse" icon="history" fk="manga-history" label="History" onClick={() => nav.push({ name: 'history' })}>History</Button>
       </Header>
       {searching ? (
         <div class="toolbar">

@@ -1,4 +1,4 @@
-// "Take me to Browse -> Extensions": Browse stays mounted, so the request is a flag plus an event.
+// "Take me to Search -> Extensions" (the Search tab, was Browse): it stays mounted, so the request is a flag plus an event.
 
 let pending = false
 const EVENT = 'line:browse-extensions'

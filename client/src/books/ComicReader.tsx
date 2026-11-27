@@ -241,7 +241,7 @@ export default function ComicReader(props: { active: boolean; book: Book }) {
   return (
     <div class="reader-body">
       {body}
-      {prefs.pageNumber && count && !menu ? <div class="reader-pageno">{isPaged(mode) ? shown || '-' : page + 1} / {count}</div> : null}
+      {prefs.pageNumber && count && !menu ? <div class="reader-pageno glass-pill">{isPaged(mode) ? shown || '-' : page + 1} / {count}</div> : null}
       <FullscreenChip fs={fs} />
       {menu ? (
         <BookMenu

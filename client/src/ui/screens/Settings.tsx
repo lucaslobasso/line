@@ -1,6 +1,7 @@
-// Settings ("More"): split into sections (Server, Profile, Reader, Library, Categories, Offline,
-// Backup, About). Wide screens and the TV show the section list on the left and the section on
-// the right; on a phone the list pushes the section.
+// Settings (the "More" tab before 0.3.2): split into sections (Profile, Server, Reader, Manga,
+// Categories, Offline, Backup, About). Wide screens and the TV show the section list on the left
+// and the section on the right; on a phone the list pushes the section. Profile comes first: the
+// profile switch moved here from the nav.
 
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { normalizeServer } from '../../api/server'
@@ -12,7 +13,7 @@ import { BACKGROUNDS, BACKGROUND_LABEL, FITS, FIT_LABEL, PRELOADS } from '../../
 import type { ReaderPrefs } from '../../store'
 import { probeServer, useApp, useKeys } from '../app'
 import type { IconName } from '../components'
-import { Button, Header, Icon, Loader, Row, Sheet, TextField, Toggle, errorText, useAsync } from '../components'
+import { Button, Header, Icon, Loader, Row, TextField, Toggle, errorText, useAsync } from '../components'
 import { PickerRow } from '../pickers'
 import { fullscreenSupported } from '../../fullscreen'
 import { useWide } from '../wide'
@@ -26,10 +27,10 @@ const PROFILE_COLORS = ['#e9a53f', '#6cc68a', '#5aa9e6', '#e5675a', '#b48ee8', '
 export type SectionId = 'server' | 'profile' | 'reader' | 'library' | 'categories' | 'offline' | 'backup' | 'about'
 
 const SECTIONS: { id: SectionId; label: string; icon: IconName }[] = [
-  { id: 'server', label: 'Server', icon: 'server' },
   { id: 'profile', label: 'Profile', icon: 'user' },
+  { id: 'server', label: 'Server', icon: 'server' },
   { id: 'reader', label: 'Reader', icon: 'layout' },
-  { id: 'library', label: 'Library', icon: 'library' },
+  { id: 'library', label: 'Manga', icon: 'library' },
   { id: 'categories', label: 'Categories', icon: 'tag' },
   { id: 'offline', label: 'Offline', icon: 'offline' },
   { id: 'backup', label: 'Backup', icon: 'upload' },
@@ -48,7 +49,7 @@ export function SettingsScreen(props: { active: boolean }) {
   const wide = useWide()
   const sections = orderSections(companionOk, isTizen)
   const [picked, setPicked] = useState<SectionId | null>(null)
-  const [sheet, setSheet] = useState<'repos' | 'profiles' | null>(null)
+  const [sheet, setSheet] = useState<'repos' | null>(null)
   const current: SectionId | null = wide ? picked || sections[0].id : picked
   const profiles = useAsync(() => (companionOk ? ctx.companion.profiles() : Promise.resolve([] as Profile[])), [ctx.companion, companionOk, sheet])
   const profileName = (profiles.data || []).filter((p) => p.id === ctx.profile).map((p) => p.name)[0] || ctx.profile
@@ -67,7 +68,7 @@ export function SettingsScreen(props: { active: boolean }) {
       case 'server': return server ? server.replace(/^https?:\/\//, '') : 'This page\'s server'
       case 'profile': return companionOk ? profileName : 'Needs the Line server'
       case 'reader': return MODE_LABEL[prefs.defaultMode]
-      case 'library': return 'Extension repos'
+      case 'library': return 'Categories, extension repos'
       case 'categories': return 'Order, rename, delete'
       case 'offline': return 'On this device'
       case 'backup': return 'Komikku / Tachiyomi import'
@@ -87,10 +88,10 @@ export function SettingsScreen(props: { active: boolean }) {
   )
 
   const body = current ? (
-    <SectionBody id={current} profileName={profileName} setSheet={setSheet} goto={setPicked} />
+    <SectionBody id={current} setSheet={setSheet} goto={setPicked} />
   ) : null
 
-  const title = current ? SECTIONS.filter((s) => s.id === current)[0].label : 'More'
+  const title = current ? SECTIONS.filter((s) => s.id === current)[0].label : 'Settings'
   return (
     <div class="tab-screen">
       {!wide && current ? (
@@ -98,7 +99,7 @@ export function SettingsScreen(props: { active: boolean }) {
           <Button class="btn-icon btn-ghost header-back" icon="chevron-left" label="Back to settings" onClick={() => setPicked(null)} />
           <div class="header-title"><h1 class="header-h header-h-sub">{title}</h1></div>
         </header>
-      ) : <Header title={wide ? 'Settings' : 'More'} />}
+      ) : <Header title="Settings" />}
       {wide ? (
         <div class="settings-split">
           <div class="settings-nav" data-vscroll="">{list}</div>
@@ -111,26 +112,24 @@ export function SettingsScreen(props: { active: boolean }) {
         <div class="page settings" data-vscroll="">{current ? body : list}</div>
       )}
       {sheet === 'repos' ? <StoresSheet onClose={() => setSheet(null)} /> : null}
-      {sheet === 'profiles' ? <ProfileSheet onClose={() => setSheet(null)} /> : null}
     </div>
   )
 }
 
 function SectionBody(props: {
   id: SectionId
-  profileName: string
-  setSheet: (s: 'repos' | 'profiles') => void
+  setSheet: (s: 'repos') => void
   goto: (id: SectionId) => void
 }) {
   switch (props.id) {
     case 'server': return <ServerSection />
-    case 'profile': return <ProfileSection name={props.profileName} onOpen={() => props.setSheet('profiles')} />
+    case 'profile': return <ProfileSection />
     case 'reader': return <ReaderSection />
     case 'library':
       return (
         <div>
           <Row first icon="tag" label="Categories" sub="Order, rename and delete" onClick={() => props.goto('categories')} />
-          <Row icon="extension" label="Extension repos" sub="Where Browse finds extensions" onClick={() => props.setSheet('repos')} />
+          <Row icon="extension" label="Extension repos" sub="Where Search > Extensions finds them" onClick={() => props.setSheet('repos')} />
         </div>
       )
     case 'categories': return <CategoriesSection />
@@ -173,11 +172,37 @@ function ServerSection() {
   )
 }
 
-function ProfileSection(props: { name: string; onOpen: () => void }) {
-  const { companionOk, toast } = useApp()
+/** The profile switch (book progress is kept per profile): pick one, or add one. */
+function ProfileSection() {
+  const { companion, companionOk, profile, setProfile, toast } = useApp()
+  const list = useAsync(() => (companionOk ? companion.profiles() : Promise.resolve([] as Profile[])), [companion, companionOk])
+  const [name, setName] = useState('')
+  if (!companionOk) return <p class="hint">Profiles need the Line server; it did not answer.</p>
+  const add = () => {
+    if (!name.trim()) return
+    const color = PROFILE_COLORS[(list.data ? list.data.length : 0) % PROFILE_COLORS.length]
+    companion.createProfile(name.trim(), color).then((p) => { setName(''); setProfile(p.id); list.reload() }, (e) => toast(errorText(e)))
+  }
   return (
-    <Row first icon="user" label="Profile" sub="Book progress is kept per profile" end={props.name}
-      onClick={() => (companionOk ? props.onOpen() : toast('Profiles need the Line server'))} />
+    <div>
+      <Loader state={list}>
+        {(ps: Profile[]) => (
+          <div>
+            {ps.map((p, i) => (
+              <Row key={p.id} first={i === 0} current={p.id === profile}
+                label={<span><span class="dot" style={{ background: p.color }} />{p.name}</span>}
+                end={p.id === profile ? 'Active' : ''}
+                onClick={() => setProfile(p.id)} />
+            ))}
+          </div>
+        )}
+      </Loader>
+      <div class="toolbar">
+        <TextField value={name} onInput={setName} onSubmit={add} placeholder="New profile name" />
+        <Button onClick={add}>Add</Button>
+      </div>
+      <p class="hint">Book progress is kept per profile.</p>
+    </div>
   )
 }
 
@@ -257,36 +282,5 @@ function ImportBackup() {
         </div>
       ) : null}
     </div>
-  )
-}
-
-function ProfileSheet(props: { onClose: () => void }) {
-  const { companion, profile, setProfile, toast } = useApp()
-  const list = useAsync(() => companion.profiles(), [companion])
-  const [name, setName] = useState('')
-  const add = () => {
-    if (!name.trim()) return
-    const color = PROFILE_COLORS[(list.data ? list.data.length : 0) % PROFILE_COLORS.length]
-    companion.createProfile(name.trim(), color).then((p) => { setName(''); setProfile(p.id); list.reload() }, (e) => toast(errorText(e)))
-  }
-  return (
-    <Sheet title="Profiles" onClose={props.onClose}>
-      <Loader state={list}>
-        {(ps: Profile[]) => (
-          <div>
-            {ps.map((p, i) => (
-              <Row key={p.id} first={i === 0} current={p.id === profile}
-                label={<span><span class="dot" style={{ background: p.color }} />{p.name}</span>}
-                end={p.id === profile ? 'Active' : ''}
-                onClick={() => { setProfile(p.id); props.onClose() }} />
-            ))}
-          </div>
-        )}
-      </Loader>
-      <div class="toolbar">
-        <TextField value={name} onInput={setName} onSubmit={add} placeholder="New profile name" />
-        <Button onClick={add}>Add</Button>
-      </div>
-    </Sheet>
   )
 }

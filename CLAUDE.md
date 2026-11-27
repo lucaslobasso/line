@@ -49,11 +49,21 @@ extension APKs); ebooks (PDF/EPUB/CBZ/CBR) are served by the Line companion. Sib
   and `windows/Line.Windows/` (line.ico, tray*). Never edit them: change transit-ui, then `node ../transit-ui/sync.mjs line`;
   `npm run transit:verify` (also in CI) fails on drift.
 - CSS order (`main.tsx`): transit fonts, tokens, accent, base, nav, then `ui/styles.css`, then `reader/reader.css`.
+  The acrylic blur (transit `glass.web.css`) is imported only behind `if (!__TIZEN__)`; never put `backdrop-filter` in app CSS.
+  Reader bars are `.glass-bar`, page numbers `.glass-pill`; the reader's paper colours are the `--paper-*` tokens in reader.css.
   Use the tokens (`--s*`, `--fs-*`, `--r-*`, `--z-*`, `--dur-*`); 1rem = 16px at 1920 wide and on the TV (tokens.css owns the root size).
 - Reading text (EPUB) uses `--font-reading`, never Fira Code; `.no-liga` on URLs, file names and paths.
 - Shell: transit `<Nav>` in `Main` (`app.tsx`), screens in `.app-stage`; visited tabs stay mounted (hidden panes, display:none).
   Sheets and dialogs toggle `html.sheet-open` (`sheetOpened`), which transit's nav.css turns into the stage lift. `installKeysMode()` (app.tsx)
-  keeps pointer presses from leaving focus rings (focus = d-pad). The brand mark is imported from `ui/transit/mark.svg?raw`.
+  keeps pointer presses from leaving focus rings (focus = d-pad). The brand mark is imported from `ui/transit/mark.svg?raw`. Tabs (`ui/tabs.ts`, transit 0.3.2 order): Search (the sources: search all, browse one, Extensions;
+  `screens/Browse.tsx`, was "Browse"), Home (`screens/Home.tsx`: Continue reading from History + books in progress,
+  Recent updates, Recently added books; rows picked in `ui/home-rows.ts`, no extra server calls), Manga (the library,
+  `screens/Library.tsx`, was "Library"; top-right Updates (with the new-chapters badge, also on the tab) and History
+  buttons push the `updates` / `history` routes), Books (only while books are on), then Settings (was "More") in the
+  footer. Phone bar: Home, Manga, Search, Books, Settings (`barOrder`). `?tab=` takes the new ids and the old ones
+  (library, browse, updates, history, more; `startTab`). Settings sections: Profile (the profile switch, first), Server,
+  Reader, Manga (categories, extension repos), Categories, Offline (+ server downloads), Backup, About (+ TV app).
+  Nav footer: Settings, then `status` = the start-up probe + browser online/offline next to the clock; no profile item.
 - `public/sw.js` shell cache is per build: the `line-sw-version` Vite plugin stamps `__LINE_BUILD__` (`src/offline/sw-version.ts`),
   activate purges older `line-shell-*` caches. `build:tizen` moves the inlined Fira Code (woff2 only) out of app.css into `fonts/` via transit's `extract-fonts.mjs`.
 

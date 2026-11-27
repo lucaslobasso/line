@@ -28,10 +28,11 @@ export const MARGINS: EpubMargin[] = ['narrow', 'normal', 'wide']
 export const READING_FONT =
   'Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", "Noto Serif", "DejaVu Serif", "Times New Roman", serif'
 
-/** Page colours; dark matches the app (transit-ui --bg, Line accent for links). */
+/** Page colours; dark matches the app (Line's --bg, a softened Light Yellow, the accent for links). */
 export const THEME_COLORS: { [t in EpubTheme]: { bg: string; fg: string; link: string } } = {
-  dark: { bg: '#0e1015', fg: '#d9dce3', link: '#7aa7ff' },
-  sepia: { bg: '#f1e6cf', fg: '#4a3b26', link: '#8a5a1f' },
+  dark: { bg: '#0f0f0d', fg: '#e6e4cc', link: '#3ea36a' },
+  // Line's palette paper: Light Yellow #fefee3 with Onyx text and Turf Green links (17.6:1, 6.0:1).
+  sepia: { bg: '#fefee3', fg: '#171614', link: '#2c6e49' },
   light: { bg: '#ffffff', fg: '#1b1b1f', link: '#1a55c4' },
 }
 

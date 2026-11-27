@@ -45,7 +45,7 @@ img { -webkit-user-drag: none; }
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
+  background: var(--bg-ambient), var(--bg);
 }
 .screen-hidden { visibility: hidden; pointer-events: none; }
 
@@ -90,6 +90,10 @@ img { -webkit-user-drag: none; }
 .header-sub { margin-top: 0.2rem; color: var(--muted); font-size: var(--fs-sm); }
 .header-actions { flex: none; display: flex; align-items: center; margin-left: var(--s2); }
 .header-actions .btn { margin: 0 0 0 var(--s1); }
+/* Splits a header's own tools from its links to other pages (Manga: Updates, History). */
+.header-sep { flex: none; width: 0.1rem; height: 2.4rem; margin: 0 var(--s1) 0 var(--s3); background: rgba(var(--text-rgb), 0.16); }
+/* A count on a labelled button sits on its corner, clear of the label (Manga: Updates). */
+.btn-badge.btn-badge-corner { top: -0.6rem; right: -0.4rem; }
 
 .toolbar { display: flex; align-items: center; flex-wrap: wrap; padding: var(--s2) var(--pad); }
 .page .toolbar { padding-left: 0; padding-right: 0; }
@@ -124,6 +128,8 @@ img { -webkit-user-drag: none; }
 }
 .card-badges { position: absolute; left: 0.6rem; top: 0.6rem; right: 0.6rem; display: flex; flex-wrap: wrap; }
 .card-badges .badge { margin: 0 var(--s1) var(--s1) 0; }
+/* Unread counts on Light Yellow paper with Onyx text (transit --paper): the palette's highlight. */
+.card-badges .badge-accent { background: var(--paper); color: var(--on-paper); box-shadow: var(--shadow-1); }
 /* Downloaded count: solid, so it reads on any artwork. */
 .badge-dl { background: var(--success); color: var(--bg); }
 .card-in-library .card-img { opacity: 0.45; }
@@ -141,6 +147,10 @@ img { -webkit-user-drag: none; }
 }
 .shelf-title .spinner-sm { margin-left: var(--s2); }
 .shelf-sub { margin-left: 0.6rem; color: var(--muted); font-weight: 400; }
+/* Home: a row title with its "see all" link on the right. */
+.shelf-head { display: flex; align-items: center; justify-content: space-between; }
+.shelf-head .shelf-title { min-width: 0; }
+.shelf-head .btn { flex: none; }
 .shelf-row {
   display: flex;
   overflow-x: auto;
@@ -188,6 +198,8 @@ html:not(.tv) .item-main:hover { background: var(--glass); }
 .item-title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item-sub { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item.is-read .item-title, .item.is-read .item-sub { color: var(--muted); }
+/* Read chapters carry a Turf Green edge (the secondary colour, the start of the progress gradient). */
+.item.is-read { box-shadow: inset 0.3rem 0 0 rgba(var(--secondary-rgb), 0.95); }
 .item.is-read .item-title { font-weight: 400; }
 .item > .btn { margin-left: var(--s1); }
 .item-flag { flex: none; display: flex; justify-content: center; width: 3.4rem; color: var(--success); }
@@ -235,6 +247,15 @@ html.tv .sheet-wide { width: 48rem; }
 /* ---- series ---------------------------------------------------------------------------- */
 
 .series-hero { display: flex; align-items: flex-end; padding-top: var(--s2); }
+.series-cover .card-box { box-shadow: var(--shadow-3); }
+/* The cover behind the series header, scaled up and blurred (a static layer, painted once),
+   fading into the page. The TV skips it. The header and the page sit above it. */
+.cover-backdrop { position: absolute; left: 0; top: 0; width: 100%; height: 48rem; overflow: hidden; pointer-events: none; }
+.cover-backdrop .card-box { position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding-top: 0; border-radius: 0; background: transparent; opacity: 0.42; filter: blur(4rem) saturate(1.3); transform: scale(1.3); }
+.cover-backdrop .card-box:before, .cover-backdrop .card-box:after { display: none; }
+.cover-backdrop:after { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: linear-gradient(to bottom, rgba(var(--bg-rgb), 0.15), rgba(var(--bg-rgb), 0.6) 55%, var(--bg)); }
+.cover-backdrop ~ .header, .cover-backdrop ~ .page { position: relative; }
+html.tv .cover-backdrop { display: none; }
 .series-cover { flex: none; width: 13.5rem; margin-right: var(--s5); }
 .series-info { flex: 1 1 auto; min-width: 0; }
 .series-title {
