@@ -12,9 +12,9 @@ import { Button, Header, Loader, Message, Row, Sheet, TextField, chapterLabel, e
 import { ChapterItem } from './items'
 import { clearHistory, removeHistory, sanitizeHistory, visibleHistory } from './list-hide'
 import type { HistoryHidden } from './list-hide'
-
-const HIDDEN_KEY = 'history.hidden'
 import { GroupedByDay } from './Updates'
+
+export const HIDDEN_KEY = 'history.hidden'
 
 /** Opens the reader where a history entry left off (also Home's "Continue reading"). */
 export function resumeHistory(manga: MangaApi, nav: Nav, toast: (t: string) => void, it: HistoryItem): void {

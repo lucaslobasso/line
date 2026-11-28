@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Book, Chapter, ChapterWithSeries, Series } from '../api/types'
 import { booksInProgress, chapterProgress, continueReading, recentUpdates } from './home-rows'
+import { visibleHistory } from './screens/list-hide'
 
 const series = (id: number, unread = 0): Series => ({
   id, sourceId: '1', title: 'S' + id, coverPath: '', inLibrary: true, initialized: true, genres: [], status: 'ONGOING', unreadCount: unread,
@@ -16,6 +17,16 @@ describe('continueReading', () => {
   it('keeps unfinished chapters and series with unread chapters left', () => {
     const h = [item(1, 1), item(2, 2, { isRead: true }), item(3, 3, { isRead: true }, 4)]
     expect(continueReading(h).map((it) => it.series.id)).toEqual([1, 3])
+  })
+
+  it('skips what was removed or cleared from History (Home filters with visibleHistory first)', () => {
+    const h = [item(1, 1, { lastReadAt: 500 }), item(2, 2, { lastReadAt: 400 }), item(3, 3, { lastReadAt: 100 })]
+    // Series 2 removed at its current read time, everything up to 200 cleared.
+    const hidden = { before: 200, series: { 2: 400 } }
+    expect(continueReading(visibleHistory(h, hidden, '')).map((it) => it.series.id)).toEqual([1])
+    // Reading series 2 again after the removal brings it back.
+    const again = [item(1, 1, { lastReadAt: 500 }), item(4, 2, { lastReadAt: 600 })]
+    expect(continueReading(visibleHistory(again, hidden, '')).map((it) => it.series.id)).toEqual([1, 2])
   })
 })
 

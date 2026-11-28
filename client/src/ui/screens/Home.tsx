@@ -10,9 +10,9 @@ import { useApp } from '../app'
 import { Button, Cover, Header, Message, Spinner, chapterLabel, useAsync, useFirstFocus, useReactivated } from '../components'
 import { ROW_MAX, booksInProgress, chapterProgress, continueReading, recentUpdates } from '../home-rows'
 import { BookCard } from './Books'
-import { resumeHistory } from './History'
-import { sanitizeUpdates, visibleUpdates } from './list-hide'
-import type { UpdatesHidden } from './list-hide'
+import { HIDDEN_KEY as HISTORY_HIDDEN_KEY, resumeHistory } from './History'
+import { sanitizeHistory, sanitizeUpdates, visibleHistory, visibleUpdates } from './list-hide'
+import type { HistoryHidden, UpdatesHidden } from './list-hide'
 import { HIDDEN_KEY as UPDATES_HIDDEN_KEY } from './Updates'
 
 export function HomeScreen(props: { active: boolean }) {
@@ -30,7 +30,8 @@ export function HomeScreen(props: { active: boolean }) {
     added.reload()
   })
 
-  const reading = continueReading(history.data || [])
+  // Not what Remove / Clear all hid on History (same list as the History page).
+  const reading = continueReading(visibleHistory(history.data || [], sanitizeHistory(loadJson<HistoryHidden>(HISTORY_HIDDEN_KEY)), ''))
   const readingBooks = booksInProgress(recent.data || [])
   // Not what Clear / Remove hid on Updates (same list as the Updates page).
   const newest = recentUpdates(visibleUpdates(updates.data || [], sanitizeUpdates(loadJson<UpdatesHidden>(UPDATES_HIDDEN_KEY)), 'all'))
