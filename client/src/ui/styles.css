@@ -131,7 +131,7 @@ html.win-app .header { padding-right: var(--chrome-w); }
 .card-badges { position: absolute; left: 0.6rem; top: 0.6rem; right: 0.6rem; display: flex; flex-wrap: wrap; }
 .card-badges .badge { margin: 0 var(--s1) var(--s1) 0; }
 /* Unread counts on Light Yellow paper with Onyx text (transit --paper): the palette's highlight. */
-.card-badges .badge-accent { background: var(--paper); color: var(--on-paper); box-shadow: var(--shadow-1); }
+.card-badges .badge-accent, .card-badges .badge-paper { background: var(--paper); color: var(--on-paper); box-shadow: var(--shadow-1); }
 /* Downloaded count: solid, so it reads on any artwork. */
 .badge-dl { background: var(--success); color: var(--bg); }
 .card-in-library .card-img { opacity: 0.45; }
