@@ -32,7 +32,8 @@ import { LibraryScreen } from './screens/Library'
 import { SeriesScreen } from './screens/Series'
 import { SettingsScreen } from './screens/Settings'
 import { SourceScreen } from './screens/Source'
-import { sanitizeUpdates, visibleUpdates } from './screens/list-hide'
+import { EMPTY_UPDATES, sanitizeUpdates, visibleUpdates } from './screens/list-hide'
+import { fetchSynced } from './synced-core'
 import type { UpdatesHidden } from './screens/list-hide'
 import { HIDDEN_KEY as UPDATES_HIDDEN_KEY, UpdatesScreen } from './screens/Updates'
 import { inShell, rememberMainFocus } from './transit/src/focus-shell'
@@ -453,17 +454,17 @@ function Main(props: {
     let live = true
     const check = () => {
       const seen = loadJson<number>(UPDATES_SEEN) || Date.now() - WEEK
-      manga.updates(100).then((items) => {
+      // Not what Clear / Remove hid on Updates (same logic as the list, shared across devices).
+      const hiddenP = fetchSynced<UpdatesHidden>(props.companionOk ? companion : null, UPDATES_HIDDEN_KEY, sanitizeUpdates, EMPTY_UPDATES)
+      Promise.all([manga.updates(100), hiddenP]).then(([items, hidden]) => {
         if (!live) return
-        // Not what Clear / Remove hid on Updates (same logic as the list).
-        const hidden = sanitizeUpdates(loadJson<UpdatesHidden>(UPDATES_HIDDEN_KEY))
         setNewChapters(visibleUpdates(items, hidden, 'unread').filter((it) => it.chapter.fetchedAt > seen).length)
       }, () => undefined)
     }
     check()
     const timer = window.setInterval(check, 15 * 60000)
     return () => { live = false; window.clearInterval(timer) }
-  }, [manga, props.offlineOnly])
+  }, [manga, companion, props.companionOk, props.offlineOnly])
   const onUpdates = stack[stack.length - 1].route.name === 'updates'
   useEffect(() => {
     if (!onUpdates) return

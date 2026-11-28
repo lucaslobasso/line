@@ -501,4 +501,26 @@ public class ApiTests
         Assert.Equal(2, (await Json(await http.GetAsync($"/api/books/{id}/pages"))).GetProperty("count").GetInt32());
         Assert.Equal(HttpStatusCode.OK, (await http.GetAsync($"/api/books/{id}/pages/1")).StatusCode);
     }
+
+    [Fact]
+    public async Task SyncedStateRoundTripsAndValidates()
+    {
+        using var app = Seeded();
+        var http = app.Ready();
+        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync("/api/state/history.hidden")).StatusCode);
+
+        var put = await http.PutAsync("/api/state/history.hidden", new StringContent("{\"before\":5,\"series\":{\"1\":9}}", Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.NoContent, put.StatusCode);
+        var got = await http.GetAsync("/api/state/history.hidden");
+        Assert.Equal(HttpStatusCode.OK, got.StatusCode);
+        Assert.Equal("application/json", got.Content.Headers.ContentType?.MediaType);
+        var json = await Json(got);
+        Assert.Equal(5, json.GetProperty("before").GetInt32());
+        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync("/api/state/updates.hidden")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.GetAsync("/api/state/other")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.PutAsync("/api/state/other", new StringContent("{}", Encoding.UTF8, "application/json"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.PutAsync("/api/state/updates.hidden", new StringContent("{nope", Encoding.UTF8, "application/json"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.PutAsync("/api/state/updates.hidden", new StringContent("\"" + new string('x', 300 * 1024) + "\"", Encoding.UTF8, "application/json"))).StatusCode);
+    }
 }

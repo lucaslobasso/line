@@ -68,6 +68,17 @@ export class CompanionApi {
   health(): Promise<Health> { return this.request('GET', '/api/health') }
   config(): Promise<ServerConfig> { return this.request('GET', '/api/config') }
 
+  // synced state (shared by every device, not per profile)
+  getState<T>(key: string): Promise<T | null> {
+    return this.request<T>('GET', '/api/state/' + encodeURIComponent(key)).catch((e) => {
+      if (e instanceof LineApiError && e.status === 404) return null
+      throw e
+    })
+  }
+  putState(key: string, value: unknown): Promise<void> {
+    return this.request<void>('PUT', '/api/state/' + encodeURIComponent(key), value as object)
+  }
+
   // profiles
   profiles(): Promise<Profile[]> { return this.request('GET', '/api/profiles') }
   createProfile(name: string, color: string): Promise<Profile> {

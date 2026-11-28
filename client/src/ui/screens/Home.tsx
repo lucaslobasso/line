@@ -5,18 +5,20 @@
 
 import type { ComponentChildren } from 'preact'
 import type { Book, HistoryItem } from '../../api/types'
-import { loadJson } from '../../store'
 import { useApp } from '../app'
 import { Button, Cover, Header, Message, Spinner, chapterLabel, useAsync, useFirstFocus, useReactivated } from '../components'
 import { ROW_MAX, booksInProgress, chapterProgress, continueReading, recentUpdates } from '../home-rows'
 import { BookCard } from './Books'
-import { resumeHistory } from './History'
-import { sanitizeUpdates, visibleUpdates } from './list-hide'
-import type { UpdatesHidden } from './list-hide'
+import { HIDDEN_KEY as HISTORY_HIDDEN_KEY, resumeHistory } from './History'
+import { useSyncedState } from '../synced-state'
+import { EMPTY_HISTORY, EMPTY_UPDATES, sanitizeHistory, sanitizeUpdates, visibleHistory, visibleUpdates } from './list-hide'
+import type { HistoryHidden, UpdatesHidden } from './list-hide'
 import { HIDDEN_KEY as UPDATES_HIDDEN_KEY } from './Updates'
 
 export function HomeScreen(props: { active: boolean }) {
   const { manga, companion, companionOk, booksEnabled, profile, nav, toast } = useApp()
+  const [historyHidden] = useSyncedState<HistoryHidden>(HISTORY_HIDDEN_KEY, sanitizeHistory, EMPTY_HISTORY, props.active)
+  const [updatesHidden] = useSyncedState<UpdatesHidden>(UPDATES_HIDDEN_KEY, sanitizeUpdates, EMPTY_UPDATES, props.active)
   const books = companionOk && booksEnabled
   const history = useAsync(() => manga.history(40), [manga])
   const updates = useAsync(() => manga.updates(60), [manga])
@@ -30,10 +32,11 @@ export function HomeScreen(props: { active: boolean }) {
     added.reload()
   })
 
-  const reading = continueReading(history.data || [])
+  // Not what Remove / Clear all hid on History (same list as the History page).
+  const reading = continueReading(visibleHistory(history.data || [], historyHidden, ''))
   const readingBooks = booksInProgress(recent.data || [])
   // Not what Clear / Remove hid on Updates (same list as the Updates page).
-  const newest = recentUpdates(visibleUpdates(updates.data || [], sanitizeUpdates(loadJson<UpdatesHidden>(UPDATES_HIDDEN_KEY)), 'all'))
+  const newest = recentUpdates(visibleUpdates(updates.data || [], updatesHidden, 'all'))
   const newBooks = (added.data || []).slice(0, ROW_MAX)
   const loading = history.loading && !history.data
   const ready = !!history.data || !!history.error

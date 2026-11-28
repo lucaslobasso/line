@@ -17,6 +17,8 @@ extension APKs); ebooks (PDF/EPUB/CBZ/CBR) are served by the Line companion. Sib
 - `client/shells/tizen/` Tizen packaging (app id `LineTv0001.Line`: keep it). `build:tizen` assembles `dist-tizen/app/` (the `.wgt` content)
   and `dist-tizen/tv/` (the in-app update bundle); `npm run wgt` writes the unsigned `dist-tizen/Line.wgt` for Apps2Samsung;
   `package.mjs` needs Tizen Studio. The TV bundle has no PDF reader (pdf.js is not in it; BookScreen shows a message).
+- Removals on History / Updates (`history.hidden`, `updates.hidden`) are synced across devices through `/api/state/{key}`:
+  `ui/synced-core.ts` (merge/dirty/migration logic, tested) + `ui/synced-state.ts` (`useSyncedState`). localStorage is the cache and outbox.
 - `server/` .NET 11 Native AOT companion, SQLite, port 7337. Contract: `docs/api.md`.
 - `windows/` `Line.Windows` WebView2 CLIENT only (server URL in `line.json` next to the exe, default `http://localhost:7337`;
   retry page when unreachable; `isWindowsApp` = `chrome.webview` exists). No bundled server. `publish.ps1`, `install.ps1`

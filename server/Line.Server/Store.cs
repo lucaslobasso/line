@@ -26,6 +26,7 @@ public sealed class Store
         Exec(c, "CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL)");
         Exec(c, "CREATE TABLE IF NOT EXISTS books(id TEXT PRIMARY KEY, path TEXT NOT NULL, title TEXT NOT NULL, format TEXT NOT NULL, folder TEXT NOT NULL, size_bytes INTEGER NOT NULL, mtime_ticks INTEGER NOT NULL, added_at TEXT NOT NULL, page_count INTEGER, has_cover INTEGER NOT NULL)");
         Exec(c, "CREATE TABLE IF NOT EXISTS progress(profile_id TEXT NOT NULL, book_id TEXT NOT NULL, locator TEXT NOT NULL, percent REAL NOT NULL, finished INTEGER NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(profile_id, book_id))");
+        Exec(c, "CREATE TABLE IF NOT EXISTS state(key TEXT PRIMARY KEY, json TEXT NOT NULL, updated_at TEXT NOT NULL)");
         Exec(c, "INSERT OR IGNORE INTO profiles(id, name, color) VALUES($id, 'Default', '#7c8cff')", ("$id", DefaultProfile));
     }
 
@@ -73,6 +74,24 @@ public sealed class Store
         cmd.CommandText = "DELETE FROM profiles WHERE id = $id";
         cmd.Parameters.AddWithValue("$id", id);
         return cmd.ExecuteNonQuery() > 0;
+    }
+
+    // ---- synced state (global key -> JSON, shared by every device) ----
+
+    public string? GetState(string key)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT json FROM state WHERE key = $k";
+        cmd.Parameters.AddWithValue("$k", key);
+        return cmd.ExecuteScalar() as string;
+    }
+
+    public void PutState(string key, string json)
+    {
+        using var c = Open();
+        Exec(c, "INSERT INTO state(key, json, updated_at) VALUES($k, $j, $t) ON CONFLICT(key) DO UPDATE SET json = $j, updated_at = $t",
+            ("$k", key), ("$j", json), ("$t", DateTime.UtcNow.ToString("O")));
     }
 
     // ---- books ----

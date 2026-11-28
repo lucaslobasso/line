@@ -5,12 +5,12 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import type { ChapterWithSeries, LibraryUpdateProgress } from '../../api/types'
 import { ScreenFrame, useApp } from '../app'
-import { loadJson, saveJson } from '../../store'
+import { useSyncedState } from '../synced-state'
 import {
   Button, ChipTabs, Header, Loader, Message, Row, Sheet, chapterLabel, errorText, relativeDate, useAsync, useReactivated,
 } from '../components'
 import { ChapterItem } from './items'
-import { clearUpdates, removeUpdate, sanitizeUpdates, visibleUpdates } from './list-hide'
+import { EMPTY_UPDATES, clearUpdates, removeUpdate, sanitizeUpdates, visibleUpdates } from './list-hide'
 import type { UpdatesFilter, UpdatesHidden } from './list-hide'
 
 export const HIDDEN_KEY = 'updates.hidden'
@@ -25,8 +25,7 @@ export function UpdatesScreen(props: { active: boolean }) {
   const [progress, setProgress] = useState<LibraryUpdateProgress | null>(null)
   const [menu, setMenu] = useState<ChapterWithSeries | null>(null)
   const [filter, setFilter] = useState<UpdatesFilter>('all')
-  const [hidden, setHiddenState] = useState<UpdatesHidden>(() => sanitizeUpdates(loadJson<UpdatesHidden>(HIDDEN_KEY)))
-  const setHidden = (h: UpdatesHidden) => { saveJson(HIDDEN_KEY, h); setHiddenState(h) }
+  const [hidden, setHidden] = useSyncedState<UpdatesHidden>(HIDDEN_KEY, sanitizeUpdates, EMPTY_UPDATES, props.active)
   /** Chapters in the server's download queue (waiting or downloading), for the Downloads button. */
   const [queued, setQueued] = useState(0)
   const loadQueued = () => {

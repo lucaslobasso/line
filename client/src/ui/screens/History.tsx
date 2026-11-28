@@ -6,15 +6,15 @@ import type { HistoryItem } from '../../api/types'
 import { ScreenFrame, useApp } from '../app'
 import type { Nav } from '../app'
 import type { MangaApi } from '../../api/types'
-import { loadJson, saveJson } from '../../store'
+import { useSyncedState } from '../synced-state'
 import { ConfirmDialog } from '../Dialog'
 import { Button, Header, Loader, Message, Row, Sheet, TextField, chapterLabel, errorText, useAsync, useReactivated } from '../components'
 import { ChapterItem } from './items'
-import { clearHistory, removeHistory, sanitizeHistory, visibleHistory } from './list-hide'
+import { EMPTY_HISTORY, clearHistory, removeHistory, sanitizeHistory, visibleHistory } from './list-hide'
 import type { HistoryHidden } from './list-hide'
-
-const HIDDEN_KEY = 'history.hidden'
 import { GroupedByDay } from './Updates'
+
+export const HIDDEN_KEY = 'history.hidden'
 
 /** Opens the reader where a history entry left off (also Home's "Continue reading"). */
 export function resumeHistory(manga: MangaApi, nav: Nav, toast: (t: string) => void, it: HistoryItem): void {
@@ -36,8 +36,7 @@ export function HistoryScreen(props: { active: boolean }) {
   const [menu, setMenu] = useState<HistoryItem | null>(null)
   const [query, setQuery] = useState('')
   const [confirmClear, setConfirmClear] = useState(false)
-  const [hidden, setHiddenState] = useState<HistoryHidden>(() => sanitizeHistory(loadJson<HistoryHidden>(HIDDEN_KEY)))
-  const setHidden = (h: HistoryHidden) => { saveJson(HIDDEN_KEY, h); setHiddenState(h) }
+  const [hidden, setHidden] = useSyncedState<HistoryHidden>(HIDDEN_KEY, sanitizeHistory, EMPTY_HISTORY, props.active)
   // Coming back from the reader: show the new position.
   useReactivated(props.active, list.reload)
 
@@ -86,7 +85,7 @@ export function HistoryScreen(props: { active: boolean }) {
         <ConfirmDialog
           danger
           title="Clear history?"
-          text={'All ' + open.length + ' entries are removed from this list on this device. Your read chapters and progress are not changed.'}
+          text={'All ' + open.length + ' entries are removed from this list on all your devices. Your read chapters and progress are not changed.'}
           confirm="Clear all"
           onCancel={() => setConfirmClear(false)}
           onConfirm={() => { setConfirmClear(false); setHidden(clearHistory(all, hidden)); setQuery('') }}
