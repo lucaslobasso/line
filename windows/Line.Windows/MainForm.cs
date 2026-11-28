@@ -19,11 +19,13 @@ public sealed class MainForm : Form
 
     readonly Settings settings;
     readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Bg };
+    readonly WindowChrome chrome;
     static readonly HttpClient Probe = new() { Timeout = TimeSpan.FromSeconds(5) };
 
     public MainForm(Settings settings)
     {
         this.settings = settings;
+        chrome = new WindowChrome(this, () => web.CoreWebView2);
         Text = WindowTitle;
         BackColor = Bg;
         MinimumSize = new Size(640, 480);
@@ -38,6 +40,7 @@ public sealed class MainForm : Form
     {
         var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.DataDir, "WebView2"));
         await web.EnsureCoreWebView2Async(env);
+        chrome.BringOverlayToTop();
         var core = web.CoreWebView2;
         core.Settings.AreDevToolsEnabled = false;
         core.Settings.IsStatusBarEnabled = false;
@@ -47,6 +50,8 @@ public sealed class MainForm : Form
         // The web Fullscreen API (element.requestFullscreen) goes through the same window toggle.
         core.ContainsFullScreenElementChanged += (_, _) => SetFullscreen(core.ContainsFullScreenElement);
         core.NewWindowRequested += (_, e) => e.Handled = true;
+        // A new page reports its own caption rects; the old ones are stale.
+        core.NavigationStarting += (_, _) => chrome.Reset();
         core.DocumentTitleChanged += (_, _) =>
         {
             var t = core.DocumentTitle;
@@ -78,6 +83,7 @@ public sealed class MainForm : Form
     {
         string json;
         try { json = e.WebMessageAsJson; } catch { return; }
+        if (chrome.OnWebMessage(json)) return; // window:min|max|close|hello, {type:'chrome'}
         if (json == "\"retry\"") _ = Connect();
         else if (json == "\"fullscreen:1\"") SetFullscreen(true);
         else if (json == "\"fullscreen:0\"") SetFullscreen(false);
@@ -124,8 +130,21 @@ public sealed class MainForm : Form
                 if (prevState == FormWindowState.Maximized) WindowState = FormWindowState.Maximized;
             }
             fullscreen = on;
+            chrome.Fullscreen = on;
         }
         try { web.CoreWebView2?.PostWebMessageAsString("fullscreen-changed:" + (fullscreen ? "1" : "0")); } catch { }
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        chrome.HandleCreated(); // frameless: see WindowChrome.cs
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (chrome.WndProc(ref m, base.WndProc)) return;
+        base.WndProc(ref m);
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -171,6 +190,6 @@ public sealed class MainForm : Form
             + "body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#0f0f0d;color:#f5f4dc;font:15px 'Segoe UI',sans-serif}"
             + "div{max-width:640px;padding:24px}h1{font-size:22px;margin:0 0 12px}pre{white-space:pre-wrap;color:#918f7d;font:13px Consolas,monospace;max-height:50vh;overflow:auto}"
             + "button{margin-top:12px;padding:8px 20px;border:0;border-radius:18px;background:#3ea36a;color:#060e0a;font:600 14px 'Segoe UI';cursor:pointer}"
-            + $"</style></head><body><div><h1>{WebUtility.HtmlEncode(title)}</h1>{body}</div></body></html>";
+            + "</style></head><body>" + WindowChrome.PageCaption(WindowTitle, "#f5f4dc", "#918f7d", "#d9534f") + $"<div><h1>{WebUtility.HtmlEncode(title)}</h1>{body}</div></body></html>";
     }
 }

@@ -10,7 +10,7 @@ import { normalizeServer, originBase } from '../api/server'
 import { SuwayomiApi } from '../api/suwayomi'
 import type { MangaApi } from '../api/types'
 import { offlineIndex, progressQueue, replayProgress } from '../offline/sync'
-import { actionFor, exitApp, isTizen, registerRemoteKeys } from '../platform'
+import { actionFor, exitApp, isTizen, registerRemoteKeys, webviewBridge } from '../platform'
 import type { Action } from '../platform'
 import { MangaReader } from '../reader/MangaReader'
 import {
@@ -38,6 +38,8 @@ import { HIDDEN_KEY as UPDATES_HIDDEN_KEY, UpdatesScreen } from './screens/Updat
 import { inShell, rememberMainFocus } from './transit/src/focus-shell'
 import { configureRemoteLog } from './transit/src/shell/remote-log'
 import { markReady } from './transit/src/shell/shell'
+import { WindowControls } from './transit/src/WindowControls'
+import * as fullscreen from '../fullscreen'
 import { Nav as ShellNav } from './transit/src/Nav'
 import type { NavStatus } from './transit/src/Nav'
 import markSvg from './transit/mark.svg?raw'
@@ -485,7 +487,7 @@ function Main(props: {
   const serverUp = netOnline && !props.offlineOnly
   const status: NavStatus = {
     online: serverUp,
-    text: !serverUp ? 'Server offline' : props.companionOk ? 'Line server online' : 'Suwayomi online',
+    text: serverUp ? 'Server online' : 'Server offline',
   }
 
   const onTab = (id: string, info: { reselect: boolean }) => {
@@ -638,29 +640,36 @@ export function App() {
     setServerState(v != null ? v : originBase(location.protocol))
   }
 
-  // Nothing answers but this device holds downloads: open them instead of the connect screen.
-  const offlineOnly = !!probe && !probe.manga && !probe.companion && offlineIndex.list().length > 0
-  if (offlineOnly) {
-    return <Main key={'offline:' + server} server={server || ''} setServer={setServer} companionOk={false} booksEnabled={false} offlineOnly />
-  }
-  if (server == null || (probe && !probe.manga && !probe.companion)) {
+  // Windows app: the frameless window's caption (transit WindowControls), hidden while a reader is fullscreen.
+  const [fs, setFs] = useState(fullscreen.isActive())
+  useEffect(() => fullscreen.onChange(() => setFs(fullscreen.isActive())), [])
+  return <>{appBody()}<WindowControls webview={webviewBridge} hidden={fs} /></>
+
+  function appBody() {
+    // Nothing answers but this device holds downloads: open them instead of the connect screen.
+    const offlineOnly = !!probe && !probe.manga && !probe.companion && offlineIndex.list().length > 0
+    if (offlineOnly) {
+      return <Main key={'offline:' + server} server={server || ''} setServer={setServer} companionOk={false} booksEnabled={false} offlineOnly />
+    }
+    if (server == null || (probe && !probe.manga && !probe.companion)) {
+      return (
+        <Connect
+          initial={server || ''}
+          error={probe ? probe.error : undefined}
+          onRetry={() => { setProbe(null); probeServer(server || '').then(setProbe) }}
+          onDone={(url) => setServer(url)}
+        />
+      )
+    }
+    if (!probe) return <div class="boot"><div class="spinner" /></div>
     return (
-      <Connect
-        initial={server || ''}
-        error={probe ? probe.error : undefined}
-        onRetry={() => { setProbe(null); probeServer(server || '').then(setProbe) }}
-        onDone={(url) => setServer(url)}
+      <Main
+        key={server}
+        server={server}
+        setServer={setServer}
+        companionOk={probe.companion}
+        booksEnabled={probe.booksEnabled || probe.companion}
       />
     )
   }
-  if (!probe) return <div class="boot"><div class="spinner" /></div>
-  return (
-    <Main
-      key={server}
-      server={server}
-      setServer={setServer}
-      companionOk={probe.companion}
-      booksEnabled={probe.booksEnabled || probe.companion}
-    />
-  )
 }

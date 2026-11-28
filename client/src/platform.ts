@@ -11,6 +11,10 @@ export const isTizen: boolean = __TIZEN__ || typeof w.tizen !== 'undefined'
 /** Running inside the Windows WebView2 shell (windows/), which serves the page from the server. */
 export const isWindowsApp: boolean = !isTizen && !!(w.chrome && w.chrome.webview)
 
+/** The WebView2 message bridge in the Windows app (window caption, fullscreen); null elsewhere. */
+export const webviewBridge: { postMessage(m: unknown): void; addEventListener(t: 'message', l: (e: { data: unknown }) => void): void } | null =
+  isWindowsApp ? w.chrome.webview : null
+
 /** A coarse pointer (tablet / phone): tap zones and swipes matter more than hover. */
 export function isTouch(): boolean {
   try {

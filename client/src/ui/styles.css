@@ -75,6 +75,8 @@ img { -webkit-user-drag: none; }
   min-height: 6rem;
   padding: var(--s3) var(--pad) var(--s2);
 }
+/* Windows app (frameless, transit WindowControls): the header's actions clear the caption pill. */
+html.win-app .header { padding-right: var(--chrome-w); }
 .header-back { margin-left: calc(-1 * var(--s2)); margin-right: var(--s2); }
 .header-title { flex: 1 1 auto; min-width: 0; }
 .header-h {
@@ -142,6 +144,7 @@ img { -webkit-user-drag: none; }
   margin-top: var(--s2);
   padding: var(--s1) var(--s2) var(--s1) 0;
   border-radius: var(--r-sm);
+  color: var(--paper);
   font-size: var(--fs-md);
   font-weight: 700;
 }

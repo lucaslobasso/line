@@ -24,6 +24,10 @@ extension APKs); ebooks (PDF/EPUB/CBZ/CBR) are served by the Line companion. Sib
 - `docker/Dockerfile` builds client + server into one image. Deployed from the `personal-arr` repo (profile `line`)
   next to a `suwayomi` service; nothing runs as a Windows service.
 
+## Frameless window (Windows app)
+
+The window has no native title bar (transit-ui 0.3.3, docs/integration.md section 11 there). `windows/Line.Windows/WindowChrome.cs` (the same file in Terminal, Tube and Line; keep them in step) removes the caption in `WM_NCCALCSIZE` (side and bottom frames stay: native resize, DWM shadow, Win11 corners), and a transparent layered child window above the WebView2 (`WS_EX_LAYERED | WS_EX_NOREDIRECTIONBITMAP`, clipped to the page's rects) answers `WM_NCHITTEST` with `HTCAPTION` / `HTMINBUTTON` / `HTMAXBUTTON` / `HTCLOSE` / `HTTOP*` and forwards the non-client mouse to the form, so `DefWindowProc` drags, Aero-snaps, maximizes on double-click and shows Snap Layouts. Why not WebView2's `app-region: drag`: it only drags (no caption buttons, so no Snap Layouts), and the WebView2 child HWND hides the page from the form's own hit testing. Do not call `DwmExtendFrameIntoClientArea` (measured: it stops the Snap Layouts flyout). `app.manifest` declares Windows 10/11; a layered child window needs it. The page side is transit `WindowControls` (mounted in `App` with `webviewBridge` from `platform.ts`, hidden while a reader is fullscreen); it reports its drag / button rects as `{type:'chrome'}` and posts `window:min|max|close`; the host answers `window-state:*`, `window-active:*`, `window-hover:*`, `window-press:*`. The retry page carries `WindowChrome.PageCaption` (drag bar + the same buttons). `--data-dir <folder>` runs a separate dev instance (own WebView2 profile, window.json, single-instance lock).
+
 ## Constraints
 - Tizen 5.0 = Chromium 63: build target es2017 for the Tizen bundle, no optional chaining/nullish in shipped code
   (Vite/esbuild transpiles), no `ResizeObserver`, no CSS `gap` on flex, no `aspect-ratio`. pdf.js must be the legacy build.
