@@ -15,11 +15,6 @@ import { registerServiceWorker } from './offline/register'
 import { isTizen } from './platform'
 import { App } from './ui/app'
 
-// Acrylic glass blur (transit-ui glass.web.css): web builds only. It uses backdrop-filter, which
-// Chromium 63 lacks and the Tizen guard rejects, so the TV build drops this import; the TV keeps
-// the no-blur glass from base.css.
-if (!__TIZEN__) void import('./ui/transit/src/glass.web.css')
-
 // The TV layout (rail, sizes) is pure CSS on html.tv: set it before the first paint, and only
 // ever with classList so other classes (html.keys) survive.
 // Errors from the very start; sent once the server is known (TV only, or ?debugLog=1).

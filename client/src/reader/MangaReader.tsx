@@ -679,7 +679,7 @@ function ReaderMenu(props: {
         {props.fs.supported ? <FullscreenButton fs={props.fs} /> : null}
         <Button class="btn-icon btn-ghost" icon="settings" label="Reader settings" onClick={props.onSettings} />
       </div>
-      <div class="reader-bottom glass-bar glass-glow" onClick={(e) => e.stopPropagation()}>
+      <div class="reader-bottom glass-bar" onClick={(e) => e.stopPropagation()}>
         <Button class="btn-icon" icon="chevron-left" label={rtl ? 'Next chapter' : 'Previous chapter'}
           disabled={rtl ? !props.hasNext : !props.hasPrev} onClick={rtl ? props.onNextChapter : props.onPrevChapter} />
         <div class="reader-slider">

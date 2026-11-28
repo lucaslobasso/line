@@ -45,7 +45,7 @@ img { -webkit-user-drag: none; }
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--bg-ambient), var(--bg);
+  background: var(--bg);
 }
 .screen-hidden { visibility: hidden; pointer-events: none; }
 
@@ -251,14 +251,6 @@ html.tv .sheet-wide { width: 48rem; }
 
 .series-hero { display: flex; align-items: flex-end; padding-top: var(--s2); }
 .series-cover .card-box { box-shadow: var(--shadow-3); }
-/* The cover behind the series header, scaled up and blurred (a static layer, painted once),
-   fading into the page. The TV skips it. The header and the page sit above it. */
-.cover-backdrop { position: absolute; left: 0; top: 0; width: 100%; height: 48rem; overflow: hidden; pointer-events: none; }
-.cover-backdrop .card-box { position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding-top: 0; border-radius: 0; background: transparent; opacity: 0.42; filter: blur(4rem) saturate(1.3); transform: scale(1.3); }
-.cover-backdrop .card-box:before, .cover-backdrop .card-box:after { display: none; }
-.cover-backdrop:after { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: linear-gradient(to bottom, rgba(var(--bg-rgb), 0.15), rgba(var(--bg-rgb), 0.6) 55%, var(--bg)); }
-.cover-backdrop ~ .header, .cover-backdrop ~ .page { position: relative; }
-html.tv .cover-backdrop { display: none; }
 .series-cover { flex: none; width: 13.5rem; margin-right: var(--s5); }
 .series-info { flex: 1 1 auto; min-width: 0; }
 .series-title {
