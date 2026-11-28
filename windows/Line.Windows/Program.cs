@@ -2,13 +2,18 @@ namespace Line.Windows;
 
 static class Program
 {
-    public static string DataDir { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Line");
+    public static string DataDir { get; private set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Line");
 
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
+        // Development: `--data-dir <folder>` runs a separate instance (own WebView2 profile and
+        // window.json, own single-instance lock) next to an installed one.
+        var custom = Array.IndexOf(args, "--data-dir") is var i and >= 0 && i + 1 < args.Length ? Path.GetFullPath(args[i + 1]) : null;
+        if (custom is not null) DataDir = custom;
         // One window: a second launch brings the first one forward.
-        using var mutex = new Mutex(true, "Line.Windows.SingleInstance", out var first);
+        var lockName = "Line.Windows.SingleInstance" + (custom is null ? "" : "." + custom.ToLowerInvariant().Replace('\\', '/'));
+        using var mutex = new Mutex(true, lockName, out var first);
         if (!first)
         {
             NativeMethods.ShowExisting();

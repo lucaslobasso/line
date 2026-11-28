@@ -57,7 +57,7 @@ export function HomeScreen(props: { active: boolean }) {
           </Message>
         ) : null}
         {reading.length || readingBooks.length ? (
-          <Shelf title="Continue reading" link="History" onLink={() => nav.push({ name: 'history' })}>
+          <Shelf title="Continue reading" link="History" lead onLink={() => nav.push({ name: 'history' })}>
             {reading.map((it) => (
               <ResumeCard key={'m' + it.series.id} item={it} first={first()} onOpen={() => resumeHistory(manga, nav, toast, it)} />
             ))}
@@ -87,12 +87,13 @@ export function HomeScreen(props: { active: boolean }) {
   )
 }
 
-function Shelf(props: { title: string; link: string; onLink: () => void; children: ComponentChildren }) {
+/** `lead`: the first row, its title on a paper pill (transit .title-paper). */
+function Shelf(props: { title: string; link: string; lead?: boolean; onLink: () => void; children: ComponentChildren }) {
   return (
     <section class="shelf">
       <div class="shelf-head">
-        <h2 class="shelf-title">{props.title}</h2>
-        <Button class="btn-sm btn-ghost" label={'All ' + props.link.toLowerCase()} onClick={props.onLink}>{props.link}</Button>
+        <h2 class="shelf-title">{props.lead ? <span class="title-paper">{props.title}</span> : props.title}</h2>
+        <Button class="btn-sm btn-secondary" label={'All ' + props.link.toLowerCase()} onClick={props.onLink}>{props.link}</Button>
       </div>
       <div class="shelf-row" data-hscroll="">{props.children}</div>
     </section>
