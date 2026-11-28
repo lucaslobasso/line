@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.FileProviders;
 using Line.Server;
@@ -108,6 +109,37 @@ api.MapDelete("/profiles/{id}", (string id) =>
 {
     if (id == Store.DefaultProfile) return Err(400, "the default profile cannot be deleted");
     return store.DeleteProfile(id) ? Results.NoContent() : Err(404, "profile not found");
+});
+
+// ---- synced state (docs/api.md): small JSON values shared by every device ----
+string[] stateKeys = ["history.hidden", "updates.hidden"];
+api.MapGet("/state/{key}", (string key) =>
+{
+    if (Array.IndexOf(stateKeys, key) < 0) return Err(400, "unknown state key");
+    return store.GetState(key) is { } json ? Results.Content(json, "application/json") : Err(404, "not set");
+});
+api.MapPut("/state/{key}", async (HttpContext http, string key) =>
+{
+    const int max = 256 * 1024;
+    if (Array.IndexOf(stateKeys, key) < 0) return Err(400, "unknown state key");
+    if (http.Request.ContentLength > max) return Err(400, "body too large (256 KB max)");
+    using var ms = new MemoryStream();
+    var buf = new byte[8192];
+    int n;
+    while ((n = await http.Request.Body.ReadAsync(buf, http.RequestAborted)) > 0)
+    {
+        ms.Write(buf, 0, n);
+        if (ms.Length > max) return Err(400, "body too large (256 KB max)");
+    }
+    string text;
+    try
+    {
+        using var doc = JsonDocument.Parse(ms.ToArray());
+        text = doc.RootElement.GetRawText();
+    }
+    catch (JsonException) { return Err(400, "body must be valid JSON"); }
+    store.PutState(key, text);
+    return Results.NoContent();
 });
 
 // ---- books ----

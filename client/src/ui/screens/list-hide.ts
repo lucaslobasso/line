@@ -1,6 +1,6 @@
 // What Updates and History hide. Suwayomi has no "clear" for either list (updates are every
-// recently fetched chapter, history is the chapters' read times), so removal is remembered on
-// this device: a cut-off time plus single entries. Anything new (fetched or read after the
+// recently fetched chapter, history is the chapters' read times), so removal is remembered in the Line
+// companion (`/api/state`, shared by every device, localStorage as cache; see ui/synced-core.ts): a cut-off time plus single entries. Anything new (fetched or read after the
 // cut-off) shows up again by itself.
 
 import type { ChapterWithSeries } from '../../api/types'

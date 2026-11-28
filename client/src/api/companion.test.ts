@@ -85,3 +85,22 @@ describe('CompanionApi', () => {
       'http://nas:7337/api/img?u=%2Fapi%2Fv1%2Fmanga%2F4%2Fthumbnail&w=300')
   })
 })
+
+describe('synced state', () => {
+  it('GETs a stored value and maps 404 to null', async () => {
+    const calls = mockFetch(200, { before: 1, ids: [] })
+    expect(await new CompanionApi('').getState('updates.hidden')).toEqual({ before: 1, ids: [] })
+    expect(calls[0].url).toBe('/api/state/updates.hidden')
+    mockFetch(404, { error: 'not set' })
+    expect(await new CompanionApi('').getState('updates.hidden')).toBeNull()
+    mockFetch(500, { error: 'boom' })
+    await expect(new CompanionApi('').getState('updates.hidden')).rejects.toBeInstanceOf(LineApiError)
+  })
+
+  it('PUTs the value as JSON', async () => {
+    const calls = mockFetch(204, undefined)
+    await new CompanionApi('').putState('history.hidden', { before: 2, series: {} })
+    expect(calls[0].init.method).toBe('PUT')
+    expect(calls[0].init.body).toBe('{"before":2,"series":{}}')
+  })
+})
