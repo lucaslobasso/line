@@ -55,7 +55,7 @@ The window has no native title bar (transit-ui 0.3.3, docs/integration.md sectio
   and `windows/Line.Windows/` (line.ico, tray*). Never edit them: change transit-ui, then `node ../transit-ui/sync.mjs line`;
   `npm run transit:verify` (also in CI) fails on drift.
 - CSS order (`main.tsx`): transit fonts, tokens, accent, base, nav, then `ui/styles.css`, then `reader/reader.css`.
-  The acrylic blur (transit `glass.web.css`) is imported only behind `if (!__TIZEN__)`; never put `backdrop-filter` in app CSS.
+  Since transit-ui 0.4.0 surfaces are solid (no blur, sheen, glow or ambient gradients; see transit-ui `DESIGN.md`); never put `backdrop-filter` or blurred covers in app CSS.
   Reader bars are `.glass-bar`, page numbers `.glass-pill`; the reader's paper colours are the `--paper-*` tokens in reader.css.
   Use the tokens (`--s*`, `--fs-*`, `--r-*`, `--z-*`, `--dur-*`); 1rem = 16px at 1920 wide and on the TV (tokens.css owns the root size).
 - Reading text (EPUB) uses `--font-reading`, never Fira Code; `.no-liga` on URLs, file names and paths.
