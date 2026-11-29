@@ -139,6 +139,8 @@ export function Button(props: {
   disabled?: boolean
   current?: boolean
   icon?: IconName
+  /** A custom glyph instead of a transit icon. */
+  glyph?: ComponentChildren
   /** Accessible name, for icon-only buttons. */
   label?: string
 }) {
@@ -160,7 +162,7 @@ export function Button(props: {
         if (!props.disabled) props.onClick()
       }}
     >
-      {props.icon ? <Icon name={props.icon} /> : null}
+      {props.glyph ? props.glyph : props.icon ? <Icon name={props.icon} /> : null}
       {props.children != null ? <span class="btn-label">{props.children}</span> : null}
     </button>
   )

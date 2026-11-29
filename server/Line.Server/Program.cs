@@ -112,7 +112,7 @@ api.MapDelete("/profiles/{id}", (string id) =>
 });
 
 // ---- synced state (docs/api.md): small JSON values shared by every device ----
-string[] stateKeys = ["history.hidden", "updates.hidden"];
+string[] stateKeys = ["history.hidden", "updates.hidden", "nightlight"];
 api.MapGet("/state/{key}", (string key) =>
 {
     if (Array.IndexOf(stateKeys, key) < 0) return Err(400, "unknown state key");

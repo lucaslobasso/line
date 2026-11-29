@@ -3,6 +3,7 @@
 
 import type { ComponentChildren } from 'preact'
 import { Button, RangeSlider } from '../ui/components'
+import { NightButton } from '../ui/nightlight'
 import { FullscreenButton } from '../reader/use-fullscreen'
 import type { ReaderFullscreen } from '../reader/use-fullscreen'
 
@@ -33,6 +34,7 @@ export function BookMenu(props: {
           {props.subtitle ? <div class="reader-sub">{props.subtitle}</div> : null}
         </div>
         {props.actions}
+        <NightButton />
         {props.fs && props.fs.supported ? <FullscreenButton fs={props.fs} /> : null}
       </div>
       <div class="reader-bottom glass-bar" onClick={(e) => e.stopPropagation()}>

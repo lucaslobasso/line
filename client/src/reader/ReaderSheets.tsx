@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'preact/hooks'
 import type { Chapter } from '../api/types'
 import { Chip, RangeSlider, Row, Sheet, Toggle, chapterLabel } from '../ui/components'
 import { fullscreenSupported } from '../fullscreen'
+import { useNight } from '../ui/nightlight'
 import { Icon } from '../ui/transit/src/Icon'
 import type { IconName } from '../ui/transit/src/Icon'
 import { MODE_LABEL, isDouble, isPaged, isRtl } from './paging'
@@ -40,6 +41,7 @@ export function SettingsSheet(props: {
   onClose: () => void
 }) {
   const { look, mode } = props
+  const night = useNight()
   return (
     <Sheet title="Reader settings" sub={props.title} onClose={props.onClose}>
       <div class="rs">
@@ -90,6 +92,7 @@ export function SettingsSheet(props: {
           end={<Toggle on={look.invertTaps} />} onClick={() => props.onLook({ invertTaps: !look.invertTaps })} />
         <Row label="Keep screen awake" sub={canWakeLock() ? undefined : 'Only where the device allows it'}
           end={<Toggle on={look.keepAwake} />} onClick={() => props.onLook({ keepAwake: !look.keepAwake })} />
+        <Row label="Night light" sub="This session; set the schedule in Settings" end={<Toggle on={night.active} />} onClick={night.toggle} />
         {fullscreenSupported ? (
           <Row label="Fullscreen" end={<Toggle on={look.fullscreen} />} onClick={() => props.onLook({ fullscreen: !look.fullscreen })} />
         ) : null}

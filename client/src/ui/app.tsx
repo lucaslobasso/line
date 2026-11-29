@@ -46,6 +46,8 @@ import type { NavStatus } from './transit/src/Nav'
 import { installKeysMode } from './transit/src/keys-mode'
 import { TAB_ORDER, barOrder, navItems, startTab } from './tabs'
 import { UpdateHost } from './update'
+import { NightProvider } from './nightlight'
+import { requestNightToggle } from '../nightlight'
 import type { Tab } from './tabs'
 
 export type { Tab }
@@ -158,6 +160,11 @@ function onKeyDown(e: KeyboardEvent): void {
   if (!action) return
   document.documentElement.classList.add('keys')
   if (action !== 'enter') press.cancel()
+  if (action === 'nightlight') {
+    if (!e.repeat) requestNightToggle()
+    e.preventDefault()
+    return
+  }
   if (action === 'menu') {
     const el = focused()
     if (el && el.hasAttribute('data-menu')) {
@@ -531,6 +538,7 @@ function Main(props: {
   const top = stack.length - 1
   return (
     <Ctx.Provider value={ctx}>
+      <NightProvider>
       <div class={'app-shell' + (isImmersive(stack[top].route) ? ' nav-off' : '')}>
         <ShellNav
           brand={{ name: 'Line', glyph: 'brand-line' }}
@@ -563,6 +571,7 @@ function Main(props: {
         {toastMsg ? <Toast key={toastMsg.n} text={toastMsg.text} /> : null}
         <UpdateHost serverUrl={props.server} hold={isImmersive(stack[top].route)} />
       </div>
+      </NightProvider>
     </Ctx.Provider>
   )
 }

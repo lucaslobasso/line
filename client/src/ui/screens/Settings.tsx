@@ -13,9 +13,12 @@ import { BACKGROUNDS, BACKGROUND_LABEL, FITS, FIT_LABEL, PRELOADS } from '../../
 import type { ReaderPrefs } from '../../store'
 import { probeServer, useApp, useKeys } from '../app'
 import type { IconName } from '../components'
-import { Button, Header, Icon, Loader, Row, TextField, Toggle, errorText, useAsync } from '../components'
+import { Button, Header, Icon, Loader, RangeSlider, Row, TextField, Toggle, errorText, useAsync } from '../components'
 import { PickerRow } from '../pickers'
 import { fullscreenSupported } from '../../fullscreen'
+import { DIM_STEPS, RED_STEPS, dimToStep, redToStep, stepToDim, stepToRed, timeOptions } from '../../nightlight'
+import type { NightMode } from '../../nightlight'
+import { useNight } from '../nightlight'
 import { useWide } from '../wide'
 import { AboutSection } from './About'
 import { StoresSheet } from './Browse'
@@ -24,12 +27,13 @@ import { OfflineSection } from './Offline'
 
 const PROFILE_COLORS = ['#e9a53f', '#6cc68a', '#5aa9e6', '#e5675a', '#b48ee8', '#e98fc2']
 
-export type SectionId = 'server' | 'profile' | 'reader' | 'library' | 'categories' | 'offline' | 'backup' | 'about'
+export type SectionId = 'server' | 'profile' | 'reader' | 'nightlight' | 'library' | 'categories' | 'offline' | 'backup' | 'about'
 
 const SECTIONS: { id: SectionId; label: string; icon: IconName }[] = [
   { id: 'profile', label: 'Profile', icon: 'user' },
   { id: 'server', label: 'Server', icon: 'server' },
   { id: 'reader', label: 'Reader', icon: 'layout' },
+  { id: 'nightlight', label: 'Night light', icon: 'brightness' },
   { id: 'library', label: 'Manga', icon: 'library' },
   { id: 'categories', label: 'Categories', icon: 'tag' },
   { id: 'offline', label: 'Offline', icon: 'offline' },
@@ -88,7 +92,7 @@ export function SettingsScreen(props: { active: boolean }) {
   )
 
   const body = current ? (
-    <SectionBody id={current} setSheet={setSheet} goto={setPicked} />
+    <SectionBody id={current} setSheet={setSheet} goto={setPicked} active={props.active} />
   ) : null
 
   const title = current ? SECTIONS.filter((s) => s.id === current)[0].label : 'Settings'
@@ -120,11 +124,13 @@ function SectionBody(props: {
   id: SectionId
   setSheet: (s: 'repos') => void
   goto: (id: SectionId) => void
+  active: boolean
 }) {
   switch (props.id) {
     case 'server': return <ServerSection />
     case 'profile': return <ProfileSection />
     case 'reader': return <ReaderSection />
+    case 'nightlight': return <NightLightSection active={props.active} />
     case 'library':
       return (
         <div>
@@ -202,6 +208,49 @@ function ProfileSection() {
         <Button onClick={add}>Add</Button>
       </div>
       <p class="hint">Book progress is kept per profile.</p>
+    </div>
+  )
+}
+
+const NIGHT_MODES: { value: NightMode; label: string }[] = [
+  { value: 'off', label: 'Off' }, { value: 'on', label: 'Always on' }, { value: 'schedule', label: 'Scheduled' },
+]
+
+function NightLightSection(props: { active: boolean }) {
+  const { night, setNight, setPreview } = useNight()
+  // While this section is open (and Settings is the visible tab) the overlay previews the strength,
+  // even when the night light is off. Visited tabs stay mounted, hence the `active` gate.
+  useEffect(() => {
+    setPreview(props.active)
+    return () => setPreview(false)
+  }, [props.active])
+  const times = timeOptions()
+  const set = (patch: Partial<typeof night>) => setNight(Object.assign({}, night, patch))
+  return (
+    <div>
+      <PickerRow first label="Night light" title="Night light" value={night.mode} options={NIGHT_MODES}
+        onChange={(v) => set({ mode: v })} />
+      {night.mode === 'schedule' ? (
+        <div>
+          <PickerRow label="From" title="From" value={night.from} options={times} onChange={(v) => set({ from: v })} />
+          <PickerRow label="To" title="To" value={night.to} options={times} onChange={(v) => set({ to: v })} />
+        </div>
+      ) : null}
+      <h3 class="sheet-section">Red strength</h3>
+      <div class="rs-slider">
+        <Icon name="brightness" />
+        <RangeSlider label="Red strength" fk="nl-red" value={redToStep(night.red)} max={RED_STEPS}
+          onSeek={(v) => set({ red: stepToRed(v) })} />
+        <span class="rs-value tnum">{night.red}%</span>
+      </div>
+      <h3 class="sheet-section">Dimming</h3>
+      <div class="rs-slider">
+        <Icon name="brightness" />
+        <RangeSlider label="Dimming" fk="nl-dim" value={dimToStep(night.dim)} max={DIM_STEPS}
+          onSeek={(v) => set({ dim: stepToDim(v) })} />
+        <span class="rs-value tnum">{night.dim}%</span>
+      </div>
+      <p class="hint">Shared by every device. In the reader, the moon button (or N, or the yellow key on the TV remote) flips it for this session.</p>
     </div>
   )
 }

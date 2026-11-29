@@ -14,6 +14,7 @@ import type { ReaderFullscreen } from './use-fullscreen'
 import { loadSeriesLook, loadSeriesMode, saveSeriesLook, saveSeriesMode } from '../store'
 import { requestExtensionsTab } from '../ui/browse-intent'
 import { ScreenFrame, useApp, useKeys } from '../ui/app'
+import { NightButton } from '../ui/nightlight'
 import { Button, RangeSlider, Spinner, chapterLabel, errorText } from '../ui/components'
 import { focusKey } from '../ui/focus'
 import { rlog } from '../ui/transit/src/shell/remote-log'
@@ -676,6 +677,7 @@ function ReaderMenu(props: {
         <Button class="btn-icon btn-ghost" icon="chapters" label="Chapters" onClick={props.onChapters} />
         <Button class={'btn-icon btn-ghost' + (props.bookmarked ? ' is-on' : '')} icon={props.bookmarked ? 'bookmark-filled' : 'bookmark'}
           label={props.bookmarked ? 'Remove bookmark' : 'Bookmark chapter'} onClick={props.onBookmark} />
+        <NightButton />
         {props.fs.supported ? <FullscreenButton fs={props.fs} /> : null}
         <Button class="btn-icon btn-ghost" icon="settings" label="Reader settings" onClick={props.onSettings} />
       </div>

@@ -346,3 +346,16 @@ html.tv .series-cover { width: 18rem; }
 .setting-control { flex: 1 1 16rem; display: flex; align-items: center; flex-wrap: wrap; }
 .setting-control .btn { margin: 0 var(--s2) var(--s1) 0; }
 .list-empty { padding: var(--s2) 0; color: var(--muted); font-size: var(--fs-sm); border-top: 0.1rem solid var(--line); }
+
+/* ---- night light: two sibling fixed layers (a wrapper would isolate the multiply blend) ---- */
+.nightlight-red, .nightlight-dim {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 80; /* above --z-caption (70) */
+}
+.nightlight-red { background: #ff2000; mix-blend-mode: multiply; }
+.nightlight-dim { background: #000; }
