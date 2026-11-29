@@ -31,6 +31,8 @@ export type Action =
   | 'fullscreen'
   /** Opens the actions of the focused item: Tools or the red key on a Samsung remote. */
   | 'menu'
+  /** N on a keyboard, the yellow key on a Samsung remote: the reader's night light. */
+  | 'nightlight'
 
 const KEYS: { [code: number]: Action } = {
   37: 'left', 38: 'up', 39: 'right', 40: 'down', 13: 'enter',
@@ -39,6 +41,7 @@ const KEYS: { [code: number]: Action } = {
   412: 'prev', 417: 'next', // rewind / fast-forward flip chapters in the reader
   33: 'prev', 34: 'next', // PageUp / PageDown
   10135: 'menu', 403: 'menu',
+  405: 'nightlight', // ColorF2Yellow
 }
 
 /** On-screen keyboard keys of the Samsung IME. */
@@ -52,6 +55,7 @@ export function actionFor(e: KeyboardEvent): Action | null {
     if (e.keyCode === 32) return 'playpause'
     if (e.keyCode === 8) return 'back'
     if (e.keyCode === 70 && !e.ctrlKey && !e.metaKey && !e.altKey) return 'fullscreen'
+    if (e.keyCode === 78 && !e.ctrlKey && !e.metaKey && !e.altKey) return 'nightlight'
     if (e.keyCode === 93) return 'menu' // the context-menu key of a PC keyboard
   }
   return null
@@ -66,7 +70,7 @@ export function registerRemoteKeys(): void {
     // Older firmware: arrows, enter and back still work.
   }
   try {
-    w.tizen.tvinputdevice.registerKeyBatch(['Tools', 'ColorF0Red'])
+    w.tizen.tvinputdevice.registerKeyBatch(['Tools', 'ColorF0Red', 'ColorF2Yellow'])
   } catch (e) {
     // Long-pressing Enter still opens actions.
   }

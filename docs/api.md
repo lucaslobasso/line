@@ -16,10 +16,10 @@ Profiles: the client sends `X-Line-Profile: <profileId>` on book progress calls 
 - `DELETE /api/profiles/{id}`
 
 ## Synced state
-Small JSON values shared by every device (global, not per profile). Used for what Remove / Clear hid on History and Updates.
+Small JSON values shared by every device (global, not per profile). Used for what Remove / Clear hid on History and Updates, and the night light setting.
 - `GET /api/state/{key}` → the stored JSON (`application/json`), or `404` when never set
 - `PUT /api/state/{key}` body = any JSON value (256 KB max) → `204`
-- Keys: `history.hidden`, `updates.hidden`; any other key → `400`; a body that is not valid JSON → `400`.
+- Keys: `history.hidden`, `updates.hidden`, `nightlight` (`{mode,from,to,red,dim}`); any other key → `400`; a body that is not valid JSON → `400`.
 
 ## Books (PDF / EPUB / CBZ / CBR from LINE_BOOKS_DIRS, default `/books`)
 `Book = { id, title, format: "pdf"|"epub"|"cbz"|"cbr", folder, sizeBytes, addedAt, pageCount: number|null, hasCover: bool,

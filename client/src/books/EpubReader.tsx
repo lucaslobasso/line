@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Book } from '../api/types'
 import { sendBookProgress } from '../offline/sync'
 import { actionFor } from '../platform'
+import { requestNightToggle } from '../nightlight'
 import type { Action } from '../platform'
 import { loadEpubPrefs, loadJson, saveEpubPrefs, saveJson } from '../store'
 import { swipeStep, tapAction } from '../reader/paging'
@@ -212,6 +213,11 @@ export default function EpubReader(props: { active: boolean; book: Book }) {
     })
     doc.addEventListener('keydown', (e: KeyboardEvent) => {
       const a = actionFor(e)
+      if (a === 'nightlight') {
+        if (!e.repeat) requestNightToggle()
+        e.preventDefault()
+        return
+      }
       if (a && actionRef.current(a)) e.preventDefault()
     })
   }
