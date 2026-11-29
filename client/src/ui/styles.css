@@ -348,7 +348,7 @@ html.tv .series-cover { width: 18rem; }
 .list-empty { padding: var(--s2) 0; color: var(--muted); font-size: var(--fs-sm); border-top: 0.1rem solid var(--line); }
 
 /* ---- night light: two sibling fixed layers (a wrapper would isolate the multiply blend) ---- */
-.nightlight-red, .nightlight-dim {
+.nightlight-warm, .nightlight-dim {
   position: fixed;
   top: 0;
   left: 0;
@@ -357,5 +357,5 @@ html.tv .series-cover { width: 18rem; }
   pointer-events: none;
   z-index: 80; /* above --z-caption (70) */
 }
-.nightlight-red { background: #ff2000; mix-blend-mode: multiply; }
+.nightlight-warm { mix-blend-mode: multiply; } /* background = the warmth colour (inline) */
 .nightlight-dim { background: #000; }

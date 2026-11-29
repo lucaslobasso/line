@@ -16,7 +16,7 @@ import type { IconName } from '../components'
 import { Button, Header, Icon, Loader, RangeSlider, Row, TextField, Toggle, errorText, useAsync } from '../components'
 import { PickerRow } from '../pickers'
 import { fullscreenSupported } from '../../fullscreen'
-import { DIM_STEPS, RED_STEPS, dimToStep, redToStep, stepToDim, stepToRed, timeOptions } from '../../nightlight'
+import { DIM_STEPS, WARMTH_STEPS, dimToStep, kelvinFor, stepToDim, stepToWarmth, timeOptions, warmthToStep } from '../../nightlight'
 import type { NightMode } from '../../nightlight'
 import { useNight } from '../nightlight'
 import { useWide } from '../wide'
@@ -236,12 +236,12 @@ function NightLightSection(props: { active: boolean }) {
           <PickerRow label="To" title="To" value={night.to} options={times} onChange={(v) => set({ to: v })} />
         </div>
       ) : null}
-      <h3 class="sheet-section">Red strength</h3>
+      <h3 class="sheet-section">Strength</h3>
       <div class="rs-slider">
         <Icon name="brightness" />
-        <RangeSlider label="Red strength" fk="nl-red" value={redToStep(night.red)} max={RED_STEPS}
-          onSeek={(v) => set({ red: stepToRed(v) })} />
-        <span class="rs-value tnum">{night.red}%</span>
+        <RangeSlider label="Strength" fk="nl-warmth" value={warmthToStep(night.warmth)} max={WARMTH_STEPS}
+          onSeek={(v) => set({ warmth: stepToWarmth(v) })} />
+        <span class="rs-value tnum" title={Math.round(kelvinFor(night.warmth)) + ' K'}>{night.warmth}%</span>
       </div>
       <h3 class="sheet-section">Dimming</h3>
       <div class="rs-slider">
