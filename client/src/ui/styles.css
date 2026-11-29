@@ -68,21 +68,27 @@ img { -webkit-user-drag: none; }
 
 /* ---- header, toolbar ------------------------------------------------------------------- */
 
+/* The title row is one control tall (--ctl-h) and its centre sits on the rail brand's line
+   (transit-ui --page-top + half a --title-lh), so the title, the back button and the actions
+   line up with the brand glyph; a subtitle hangs below without moving them. */
 .header {
+  --hd-pad: calc(var(--page-top) - (var(--ctl-h) - var(--title-lh)) / 2);
   flex: none;
   display: flex;
-  align-items: center;
-  min-height: 6rem;
-  padding: var(--s3) var(--pad) var(--s2);
+  align-items: flex-start;
+  padding: var(--hd-pad) var(--pad) var(--s2);
 }
 /* Windows app (frameless, transit WindowControls): the header's actions clear the caption pill. */
 html.win-app .header { padding-right: var(--chrome-w); }
 .header-back { margin-left: calc(-1 * var(--s2)); margin-right: var(--s2); }
-.header-title { flex: 1 1 auto; min-width: 0; }
+.header-title { flex: 1 1 auto; min-width: 0; padding-top: calc((var(--ctl-h) - var(--title-lh)) / 2); }
+/* The page title (same in the three apps): fs-xl, 600, one --title-lh line, caps centred on it. */
 .header-h {
+  position: relative;
+  top: 0.062em;
   font-size: var(--fs-xl);
-  font-weight: 700;
-  line-height: var(--lh-tight);
+  font-weight: 600;
+  line-height: var(--title-lh);
   letter-spacing: var(--ls-tight);
   white-space: nowrap;
   overflow: hidden;
@@ -90,10 +96,10 @@ html.win-app .header { padding-right: var(--chrome-w); }
 }
 .header-h-sub { font-size: var(--fs-lg); }
 .header-sub { margin-top: 0.2rem; color: var(--muted); font-size: var(--fs-sm); }
-.header-actions { flex: none; display: flex; align-items: center; margin-left: var(--s2); }
+.header-actions { flex: none; display: flex; align-items: center; min-height: var(--ctl-h); margin-left: var(--s2); }
 .header-actions .btn { margin: 0 0 0 var(--s1); }
 /* Splits a header's own tools from its links to other pages (Manga: Updates, History). */
-.header-sep { flex: none; width: 0.1rem; height: 2.4rem; margin: 0 var(--s1) 0 var(--s3); background: rgba(var(--text-rgb), 0.16); }
+.header-sep { flex: none; width: 0.1rem; height: var(--icon-md); margin: 0 var(--s1) 0 var(--s3); background: rgba(var(--text-rgb), 0.16); }
 /* A count on a labelled button sits on its corner, clear of the label (Manga: Updates). */
 .btn-badge.btn-badge-corner { top: -0.6rem; right: -0.4rem; }
 
@@ -145,8 +151,10 @@ html.win-app .header { padding-right: var(--chrome-w); }
   padding: var(--s1) var(--s2) var(--s1) 0;
   border-radius: var(--r-sm);
   color: var(--paper);
-  font-size: var(--fs-md);
-  font-weight: 700;
+  /* The section title size of the three apps (Terminal .row-title, Tube .section-title). */
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: var(--lh-tight);
 }
 .shelf-title .spinner-sm { margin-left: var(--s2); }
 .shelf-sub { margin-left: 0.6rem; color: var(--muted); font-weight: 400; }
@@ -154,11 +162,13 @@ html.win-app .header { padding-right: var(--chrome-w); }
 .shelf-head { display: flex; align-items: center; justify-content: space-between; }
 .shelf-head .shelf-title { min-width: 0; }
 .shelf-head .btn { flex: none; }
+/* Runs to the page edges like Tube's shelves and Terminal's rows; the padding keeps the first
+   card on the gutter and leaves room for the focus scale and ring. */
 .shelf-row {
   display: flex;
   overflow-x: auto;
-  margin: 0 calc(-1 * var(--s2));
-  padding: var(--s2) var(--s2) var(--s3);
+  margin: 0 calc(-1 * var(--pad));
+  padding: var(--s2) var(--pad) var(--s3);
 }
 .shelf-row .card { flex: none; width: var(--card-w); margin-right: var(--s4); }
 
@@ -312,7 +322,7 @@ html.tv .series-cover { width: 18rem; }
    var() + env() declaration would otherwise drop the whole padding there. The tab bar, sheets
    and toasts handle their own insets (nav.css, base.css). */
 @supports (padding: env(safe-area-inset-top)) {
-  .header { padding-top: calc(var(--s3) + env(safe-area-inset-top)); }
+  .header { padding-top: calc(var(--hd-pad) + env(safe-area-inset-top)); }
 }
 
 /* ---- downloads queue / history search (L3c, L3d) ---------------------------------------- */
