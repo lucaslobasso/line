@@ -7,6 +7,8 @@ WORKDIR /src/client
 COPY client/package.json client/package-lock.json ./
 RUN npm ci
 COPY client/ ./
+# transit:verify checks the vendored PIN gate (server/TransitAuth.cs)
+COPY server/Line.Server/Transit/ /src/server/Line.Server/Transit/
 # transit:verify also checks the vendored Windows app icons
 COPY windows/Line.Windows/*.ico windows/Line.Windows/*.png /src/windows/Line.Windows/
 # The build has no .git: pass the short commit hash (docker build --build-arg LINE_COMMIT=$(git rev-parse --short HEAD))
@@ -31,7 +33,7 @@ RUN case "$TARGETARCH" in \
 # 3. Runtime
 FROM mcr.microsoft.com/dotnet/runtime-deps:11.0-alpine
 RUN addgroup -S line && adduser -S -G line -H -s /sbin/nologin line \
- && mkdir /data /books && chown line:line /data /books
+ && mkdir /data /books /transit && chown line:line /data /books /transit
 WORKDIR /app
 # The binary plus the native SQLite library (libe_sqlite3.so) published next to it.
 COPY --from=server /out/ ./
@@ -40,7 +42,7 @@ COPY --from=web /src/client/dist ./wwwroot
 COPY --from=web /src/client/dist-tizen/tv ./wwwroot/tv
 ENV LINE_PORT=7337 LINE_DATA=/data LINE_BOOKS_DIRS=/books LINE_WEB_ROOT=/app/wwwroot SUWAYOMI_URL=http://suwayomi:4567
 USER line
-VOLUME /data
+VOLUME /data /transit
 EXPOSE 7337
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
   CMD sh -c 'wget -q -O /dev/null "http://127.0.0.1:${LINE_PORT}/api/health"' || exit 1

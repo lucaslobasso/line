@@ -1,6 +1,7 @@
 // Typed client for the Line server's own API (docs/api.md): health, profiles, books, imports.
 // The ebook readers (PDF / EPUB / CBZ) build on bookFileUrl / bookPageUrl / putProgress.
 
+import { gate401, gateInit, media } from './gate'
 import { joinUrl } from './server'
 import type {
   Book, BookPageInfo, BookProgress, BookSort, Health, ImportStatus, Profile, ServerConfig,
@@ -43,8 +44,10 @@ export class CompanionApi {
       headers['Content-Type'] = 'application/json'
       payload = JSON.stringify(body)
     }
-    return fetch(this.url(path), { method, headers, body: payload }).then(
+    const gi = gateInit()
+    return fetch(this.url(path), { method, headers: { ...headers, ...gi.headers }, body: payload, credentials: gi.credentials }).then(
       (res) => {
+        gate401(res.status)
         if (res.status === 204) return undefined as unknown as T
         return res.text().then((text) => {
           let json: unknown = null
@@ -97,13 +100,13 @@ export class CompanionApi {
     return this.request('GET', '/api/books/' + encodeURIComponent(id), undefined, true)
   }
   /** The raw file (supports Range: hand it to pdf.js / epub.js). */
-  bookFileUrl(id: string): string { return this.url('/api/books/' + encodeURIComponent(id) + '/file') }
-  bookCoverUrl(id: string): string { return this.url('/api/books/' + encodeURIComponent(id) + '/cover') }
+  bookFileUrl(id: string): string { return media(this.url('/api/books/' + encodeURIComponent(id) + '/file')) }
+  bookCoverUrl(id: string): string { return media(this.url('/api/books/' + encodeURIComponent(id) + '/cover')) }
   bookPages(id: string): Promise<{ count: number; pages: BookPageInfo[] }> {
     return this.request('GET', '/api/books/' + encodeURIComponent(id) + '/pages')
   }
   bookPageUrl(id: string, index: number, maxWidth?: number): string {
-    return this.url('/api/books/' + encodeURIComponent(id) + '/pages/' + index + (maxWidth ? '?maxWidth=' + maxWidth : ''))
+    return media(this.url('/api/books/' + encodeURIComponent(id) + '/pages/' + index + (maxWidth ? '?maxWidth=' + maxWidth : '')))
   }
   putCover(id: string, image: Blob): Promise<void> {
     return this.request('PUT', '/api/books/' + encodeURIComponent(id) + '/cover', image)
@@ -130,6 +133,6 @@ export class CompanionApi {
 
   /** Thumbnails / pages downscaled by the server (TV); `path` is Suwayomi-relative. */
   imgUrl(path: string, width?: number): string {
-    return this.url('/api/img?u=' + encodeURIComponent(path) + (width ? '&w=' + width : ''))
+    return media(this.url('/api/img?u=' + encodeURIComponent(path) + (width ? '&w=' + width : '')))
   }
 }

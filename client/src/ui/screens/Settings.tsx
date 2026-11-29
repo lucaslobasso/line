@@ -3,7 +3,10 @@
 // and the section on the right; on a phone the list pushes the section. Profile comes first: the
 // profile switch moved here from the nav.
 
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { createAuthClient } from '../transit/src/auth/auth'
+import { deviceKey } from '../transit/src/shell/shell'
+import { AccountPanel, UsersPanel } from '../auth-ui'
 import { normalizeServer } from '../../api/server'
 import { restoreExtensionLines } from '../../api/restore-extensions'
 import type { ImportStatus, Profile } from '../../api/types'
@@ -207,7 +210,20 @@ function ProfileSection() {
         <TextField value={name} onInput={setName} onSubmit={add} placeholder="New profile name" />
         <Button onClick={add}>Add</Button>
       </div>
-      <p class="hint">Book progress is kept per profile.</p>
+      <p class="hint">Book progress is kept per profile. A profile is not a sign-in: the PIN below decides who may open Line.</p>
+      <AccessPanels />
+    </div>
+  )
+}
+
+/** The shared transit PIN gate: who is signed in, and the users of every transit app. */
+function AccessPanels() {
+  const { server } = useApp()
+  const client = useMemo(() => createAuthClient(server, deviceKey()), [server])
+  return (
+    <div>
+      <AccountPanel client={client} />
+      <UsersPanel client={client} />
     </div>
   )
 }

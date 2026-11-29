@@ -38,6 +38,9 @@ import type { UpdatesHidden } from './screens/list-hide'
 import { HIDDEN_KEY as UPDATES_HIDDEN_KEY, UpdatesScreen } from './screens/Updates'
 import { inShell, rememberMainFocus } from './transit/src/focus-shell'
 import { configureRemoteLog } from './transit/src/shell/remote-log'
+import { AuthGate } from './transit/src/auth/gate'
+import { deviceKey } from './transit/src/shell/shell'
+import { startMediaToken } from '../api/gate'
 import { markReady } from './transit/src/shell/shell'
 import { WindowControls } from './transit/src/WindowControls'
 import * as fullscreen from '../fullscreen'
@@ -612,7 +615,6 @@ export function App() {
     const saved = loadServer()
     return saved != null ? saved : originBase(location.protocol)
   })
-  const [probe, setProbe] = useState<Probe | null>(null)
 
   // TV diagnostics go to the Line server's log (transit-ui shell/remote-log.ts); off without a server.
   useEffect(() => {
@@ -635,14 +637,6 @@ export function App() {
     }
   }, [])
 
-  useEffect(() => {
-    if (server == null) return
-    let live = true
-    setProbe(null)
-    probeServer(server).then((p) => { if (live) setProbe(p) })
-    return () => { live = false }
-  }, [server])
-
   const setServer = (url: string | null) => {
     const v = url ? normalizeServer(url) : null
     saveServer(v)
@@ -652,20 +646,56 @@ export function App() {
   // Windows app: the frameless window's caption (transit WindowControls), hidden while a reader is fullscreen.
   const [fs, setFs] = useState(fullscreen.isActive())
   useEffect(() => fullscreen.onChange(() => setFs(fullscreen.isActive())), [])
-  return <>{appBody()}<WindowControls webview={webviewBridge} hidden={fs} /></>
+  return (
+    <>
+      {server == null
+        // Tizen before an address is typed: nothing to sign in to yet.
+        ? <Connect initial="" onRetry={() => undefined} onDone={(url) => setServer(url)} />
+        // PIN gate (transit-ui section 12): the server decides; off, no user yet, a signed-in user or a device key opens the app.
+        : (
+          <AuthGate base={server} deviceKey={deviceKey()} appName="Line" glyph="brand-line">
+            <AppBody server={server} setServer={setServer} />
+          </AuthGate>
+        )}
+      <WindowControls webview={webviewBridge} hidden={fs} />
+    </>
+  )
+}
+
+/** The app once the gate is open: probes the server, then the connect screen or the tabs. */
+function AppBody(props: { server: string; setServer(url: string | null): void }) {
+  const { server, setServer } = props
+  const [probe, setProbe] = useState<Probe | null>(null)
+  // Installed TV app: media URLs carry a ?tt= token, so wait for the first one before anything loads images.
+  const [tokenReady, setTokenReady] = useState(false)
+  useEffect(() => {
+    setTokenReady(false)
+    return startMediaToken(server, () => setTokenReady(true))
+  }, [server])
+
+  useEffect(() => {
+    if (!tokenReady) return
+    let live = true
+    setProbe(null)
+    probeServer(server).then((p) => { if (live) setProbe(p) })
+    return () => { live = false }
+  }, [server, tokenReady])
+
+  return appBody()
 
   function appBody() {
+    if (!tokenReady) return <div class="boot"><div class="spinner" /></div>
     // Nothing answers but this device holds downloads: open them instead of the connect screen.
     const offlineOnly = !!probe && !probe.manga && !probe.companion && offlineIndex.list().length > 0
     if (offlineOnly) {
-      return <Main key={'offline:' + server} server={server || ''} setServer={setServer} companionOk={false} booksEnabled={false} offlineOnly />
+      return <Main key={'offline:' + server} server={server} setServer={setServer} companionOk={false} booksEnabled={false} offlineOnly />
     }
-    if (server == null || (probe && !probe.manga && !probe.companion)) {
+    if (probe && !probe.manga && !probe.companion) {
       return (
         <Connect
-          initial={server || ''}
-          error={probe ? probe.error : undefined}
-          onRetry={() => { setProbe(null); probeServer(server || '').then(setProbe) }}
+          initial={server}
+          error={probe.error}
+          onRetry={() => { setProbe(null); probeServer(server).then(setProbe) }}
           onDone={(url) => setServer(url)}
         />
       )

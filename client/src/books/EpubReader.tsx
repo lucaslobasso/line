@@ -3,6 +3,7 @@
 // line height live in a settings sheet and are remembered. Locator = CFI; the percent comes from
 // epub.js locations, generated in the background and cached per book.
 
+import { gateInit } from '../api/gate'
 import ePub from 'epubjs'
 import type { Book as EpubBook, Contents, NavItem, Rendition } from 'epubjs'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -106,7 +107,7 @@ export default function EpubReader(props: { active: boolean; book: Book }) {
     if (!el) return
     let live = true
     let r: Rendition | null = null
-    fetch(companion.bookFileUrl(book.id)).then((res) => {
+    fetch(companion.bookFileUrl(book.id), gateInit()).then((res) => {
       if (!res.ok) throw new Error('Could not load the book (HTTP ' + res.status + ')')
       return res.arrayBuffer()
     }).then((buf) => {

@@ -13,7 +13,10 @@
 #>
 param(
   [switch]$DesktopShortcut,
-  [switch]$Uninstall
+  [switch]$Uninstall,
+  # The transit PIN gate's device key (the server's TRANSIT_DEVICE_KEY). Default: TRANSIT_DEVICE_KEY from
+  # personal-arr\.env when that file has it. Written to line.json as "deviceKey"; never printed.
+  [string]$DeviceKey
 )
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
@@ -45,6 +48,22 @@ $keep = Join-Path $dest 'line.json'
 $saved = if (Test-Path $keep) { Get-Content -Raw $keep } else { $null }
 Copy-Item -Recurse -Force (Join-Path $src '*') $dest
 if ($saved) { Set-Content -NoNewline -Path $keep -Value $saved }
+
+# Device key for the PIN gate: -DeviceKey, else TRANSIT_DEVICE_KEY from personal-arr\.env. Other line.json values stay.
+if (-not $DeviceKey) {
+  $envFile = Join-Path $env:USERPROFILE 'Documents\GitHub\personal-arr\.env'
+  if (Test-Path $envFile) {
+    $m = Select-String -Path $envFile -Pattern '^\s*TRANSIT_DEVICE_KEY\s*=\s*(.+?)\s*$' | Select-Object -First 1
+    if ($m) { $DeviceKey = $m.Matches[0].Groups[1].Value.Trim('"', "'") }
+  }
+}
+if ($DeviceKey) {
+  $cfg = if (Test-Path $keep) { try { Get-Content -Raw $keep | ConvertFrom-Json } catch { $null } } else { $null }
+  if (-not $cfg) { $cfg = [pscustomobject]@{ server = 'http://localhost:7337' } }
+  $cfg | Add-Member -NotePropertyName deviceKey -NotePropertyValue $DeviceKey -Force
+  $cfg | ConvertTo-Json | Set-Content -Encoding utf8 -Path $keep
+  Write-Host 'Device key written to line.json (not shown).'
+}
 
 $shell = New-Object -ComObject WScript.Shell
 foreach ($lnk in @($startLnk) + $(if ($DesktopShortcut) { @($deskLnk) } else { @() })) {

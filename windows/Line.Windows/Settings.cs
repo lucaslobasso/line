@@ -12,6 +12,12 @@ public sealed class Settings
     /// <summary>The Line server to show, e.g. "http://localhost:7337" or "http://192.168.1.20:7337".</summary>
     public string Server { get; set; } = "http://localhost:7337";
 
+    /// <summary>
+    /// The transit PIN gate's device key (the server's TRANSIT_DEVICE_KEY). When set, the app sends it as X-Transit-Device
+    /// on every request to the server, so it skips the PIN. Keep line.json private; install.ps1 -DeviceKey writes it.
+    /// </summary>
+    public string? DeviceKey { get; set; }
+
     /// <summary>Server URL without a trailing slash; a bare host:port gets http://.</summary>
     [JsonIgnore]
     public string ServerUrl => NormalizeServer(Server);

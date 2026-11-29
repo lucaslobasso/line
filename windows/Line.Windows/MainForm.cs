@@ -47,6 +47,13 @@ public sealed class MainForm : Form
         core.Settings.AreDefaultContextMenusEnabled = false;
         core.Settings.IsZoomControlEnabled = true;
         core.WebMessageReceived += OnMessage;
+        // PIN gate: trusted like the TV. The device key goes on every request to the server origin only (fetch, media,
+        // workers; all resource contexts and source kinds), so the page needs no PIN and no media token.
+        if (!string.IsNullOrEmpty(settings.DeviceKey))
+        {
+            core.AddWebResourceRequestedFilter(settings.ServerUrl + "/*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
+            core.WebResourceRequested += (_, e) => e.Request.Headers.SetHeader("X-Transit-Device", settings.DeviceKey);
+        }
         // The web Fullscreen API (element.requestFullscreen) goes through the same window toggle.
         core.ContainsFullScreenElementChanged += (_, _) => SetFullscreen(core.ContainsFullScreenElement);
         core.NewWindowRequested += (_, e) => e.Handled = true;

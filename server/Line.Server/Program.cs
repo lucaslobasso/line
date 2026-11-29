@@ -2,6 +2,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.FileProviders;
 using Line.Server;
+using Transit;
+
+if (TransitAuth.RunCli(args)) return; // --transit-set-pin / --transit-delete-user / --transit-list-users
 
 var builder = WebApplication.CreateSlimBuilder(args);
 var opts = LineOptions.From(builder.Configuration);
@@ -18,6 +21,24 @@ builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = null); // bo
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(0, LineJson.Default));
 builder.Services.AddCors();
+// PIN gate (transit-ui section 12). Off without TRANSIT_SECRET. Settings also come from configuration (env or test settings).
+void Gate(TransitAuthOptions o)
+{
+    o.AppName = "Line";
+    o.Secret = builder.Configuration["TRANSIT_SECRET"] is { Length: > 0 } sec ? sec : o.Secret;
+    o.DeviceKey = builder.Configuration["TRANSIT_DEVICE_KEY"] is { Length: > 0 } dev ? dev : o.DeviceKey;
+    o.UsersPath = builder.Configuration["TRANSIT_USERS"] is { Length: > 0 } users ? users : o.UsersPath;
+}
+builder.Services.AddTransitAuth(o =>
+{
+    Gate(o);
+    o.OpenPaths.Add("/api/health"); // the Docker healthcheck sends no credentials
+});
+// TransitAuth gates one prefix (/api). The Suwayomi proxy lives at /suwayomi/*, so a second gate instance with the same
+// settings guards that prefix (same users file, secret and device key; media tokens work there too).
+var suwayomiOptions = new TransitAuthOptions { ProtectPrefix = "/suwayomi" };
+Gate(suwayomiOptions);
+var suwayomiGate = new TransitAuth(suwayomiOptions);
 builder.Services.AddSingleton(opts);
 builder.Services.AddSingleton(new Store(opts.DataDir));
 builder.Services.AddSingleton<Library>();
@@ -53,6 +74,9 @@ app.Use(async (ctx, next) =>
 // The Windows client and the Tizen app load from file:// and other local origins, so any origin may call.
 app.UseCors(p => p.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader()
     .WithExposedHeaders("Content-Range", "Accept-Ranges", "Content-Length", "Content-Disposition"));
+app.UseTransitAuth();
+app.Use(suwayomiGate.Middleware);
+app.MapTransitAuth();
 
 if (webFound)
 {
