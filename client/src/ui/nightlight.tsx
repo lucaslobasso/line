@@ -5,7 +5,7 @@ import { createContext } from 'preact'
 import { useContext, useEffect, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import {
-  DEFAULT_NIGHT, dimOpacity, effectiveNight, onNightToggle, redOpacity, sanitizeNight, toggleNight,
+  DEFAULT_NIGHT, dimOpacity, effectiveNight, onNightToggle, sanitizeNight, toggleNight, warmthColor,
 } from '../nightlight'
 import type { NightLight, NightOverride } from '../nightlight'
 import { Button } from './components'
@@ -71,7 +71,7 @@ export function NightProvider(props: { children?: ComponentChildren }) {
     <Ctx.Provider value={ctx}>
       {props.children}
       {/* Two sibling fixed layers (no wrapper: a wrapper would isolate the multiply blend). */}
-      {shown ? <div class="nightlight-red" aria-hidden="true" style={{ opacity: redOpacity(night) }} /> : null}
+      {shown ? <div class="nightlight-warm" aria-hidden="true" style={{ background: warmthColor(night) }} /> : null}
       {shown && night.dim > 0 ? <div class="nightlight-dim" aria-hidden="true" style={{ opacity: dimOpacity(night) }} /> : null}
     </Ctx.Provider>
   )

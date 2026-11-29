@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  DEFAULT_NIGHT, dimOpacity, effectiveNight, isNightActive, onNightToggle, redOpacity, requestNightToggle, sanitizeNight,
-  timeOptions, toggleNight,
+  DEFAULT_NIGHT, dimOpacity, effectiveNight, isNightActive, kelvinFor, kelvinRgb, onNightToggle, requestNightToggle, sanitizeNight,
+  timeOptions, toggleNight, warmthColor,
 } from './nightlight'
 import type { NightLight } from './nightlight'
 
@@ -11,16 +11,18 @@ const night = (p: Partial<NightLight>): NightLight => Object.assign({}, DEFAULT_
 describe('sanitizeNight', () => {
   it('falls back to the defaults for garbage', () => {
     expect(sanitizeNight(null)).toEqual(DEFAULT_NIGHT)
-    expect(sanitizeNight({ mode: 'x', from: '25:00', to: '7:5', red: 'a', dim: NaN } as never)).toEqual(DEFAULT_NIGHT)
+    expect(sanitizeNight({ mode: 'x', from: '25:00', to: '7:5', warmth: 'a', dim: NaN } as never)).toEqual(DEFAULT_NIGHT)
     expect(sanitizeNight('str' as never)).toEqual(DEFAULT_NIGHT)
   })
   it('keeps valid values and clamps the strengths', () => {
-    expect(sanitizeNight({ mode: 'schedule', from: '21:30', to: '06:00', red: 55, dim: 40 }))
-      .toEqual({ mode: 'schedule', from: '21:30', to: '06:00', red: 55, dim: 40 })
-    const c = sanitizeNight({ red: 500, dim: -5 })
-    expect(c.red).toBe(100)
+    expect(sanitizeNight({ mode: 'schedule', from: '21:30', to: '06:00', warmth: 55, dim: 40 }))
+      .toEqual({ mode: 'schedule', from: '21:30', to: '06:00', warmth: 55, dim: 40 })
+    const c = sanitizeNight({ warmth: 500, dim: -5 })
+    expect(c.warmth).toBe(100)
     expect(c.dim).toBe(0)
-    expect(sanitizeNight({ red: 1, dim: 99 })).toMatchObject({ red: 10, dim: 80 })
+    expect(sanitizeNight({ warmth: 1, dim: 99 })).toMatchObject({ warmth: 5, dim: 80 })
+    // The old red-tint setting is dropped: warmth starts at the default.
+    expect(sanitizeNight({ red: 70 } as never).warmth).toBe(50)
   })
 })
 
@@ -76,7 +78,23 @@ describe('toggleNight', () => {
 
 describe('layers and options', () => {
   it('opacities', () => {
-    expect(redOpacity(night({ red: 70 }))).toBeCloseTo(0.7)
+    expect(dimOpacity(night({ dim: 80 }))).toBeCloseTo(0.68)
+  })
+  it('warmth follows the Windows Night light range', () => {
+    expect(kelvinFor(0)).toBe(6500)
+    expect(kelvinFor(100)).toBe(1200)
+    expect(kelvinFor(50)).toBe(3850)
+    // Near white when cool, blue cut first, deep orange (no blue, little green) at the warm end.
+    const cool = kelvinRgb(6500)
+    expect(cool[1]).toBeGreaterThan(245)
+    expect(cool[2]).toBeGreaterThan(240)
+    const mid = kelvinRgb(3850)
+    expect(mid[0]).toBe(255)
+    expect(mid[1]).toBeGreaterThan(mid[2])
+    expect(kelvinRgb(1200)).toEqual([255, 86, 0])
+    expect(warmthColor(night({ warmth: 100 }))).toBe('rgb(255,86,0)')
+  })
+  it('dim', () => {
     expect(dimOpacity(night({ dim: 80 }))).toBeCloseTo(0.68)
     expect(dimOpacity(night({ dim: 0 }))).toBe(0)
   })

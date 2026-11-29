@@ -1,4 +1,4 @@
-// Red "night light": the model, the schedule and the quick-toggle rule (pure, tested). The overlay and the
+// Warm "night light" (like Windows Night light): the model, the schedule and the quick-toggle rule (pure, tested). The overlay and the
 // synced state live in ui/nightlight.tsx.
 
 export type NightMode = 'off' | 'on' | 'schedule'
@@ -9,14 +9,17 @@ export interface NightLight {
   from: string
   /** 'HH:MM'. The schedule ends here (exclusive). */
   to: string
-  /** Red tint strength in percent. */
-  red: number
+  /** Warmth in percent: 0 = 6500 K (no change) .. 100 = 1200 K (deep orange), like Windows Night light. */
+  warmth: number
   /** Extra dimming in percent. */
   dim: number
 }
 
-export const RED_MIN = 10
-export const RED_MAX = 100
+export const WARMTH_MIN = 5
+export const WARMTH_MAX = 100
+/** Colour temperature at 0 % and 100 % warmth (the Windows Night light range). */
+export const KELVIN_COOL = 6500
+export const KELVIN_WARM = 1200
 export const DIM_MIN = 0
 export const DIM_MAX = 80
 /** The slider step of both strengths. */
@@ -24,7 +27,7 @@ export const NIGHT_STEP = 5
 /** The darkest the dim layer gets (at 100 %), so the screen never goes fully black. */
 export const DIM_CAP = 0.85
 
-export const DEFAULT_NIGHT: NightLight = { mode: 'off', from: '22:00', to: '07:00', red: 70, dim: 20 }
+export const DEFAULT_NIGHT: NightLight = { mode: 'off', from: '22:00', to: '07:00', warmth: 50, dim: 0 }
 
 /** A per-session, per-device flip of the effective state (not synced). */
 export type NightOverride = 'on' | 'off' | null
@@ -44,7 +47,7 @@ export function sanitizeNight(x: Partial<NightLight> | null): NightLight {
     mode: MODES.indexOf(v.mode as NightMode) >= 0 ? (v.mode as NightMode) : DEFAULT_NIGHT.mode,
     from: typeof v.from === 'string' && TIME.test(v.from) ? v.from : DEFAULT_NIGHT.from,
     to: typeof v.to === 'string' && TIME.test(v.to) ? v.to : DEFAULT_NIGHT.to,
-    red: num(v.red, DEFAULT_NIGHT.red, RED_MIN, RED_MAX),
+    warmth: num(v.warmth, DEFAULT_NIGHT.warmth, WARMTH_MIN, WARMTH_MAX),
     dim: num(v.dim, DEFAULT_NIGHT.dim, DIM_MIN, DIM_MAX),
   }
 }
@@ -80,13 +83,29 @@ export function toggleNight(n: NightLight, override: NightOverride, now: Date): 
   return { night: n, override: effectiveNight(n, override, now) ? 'off' : 'on' }
 }
 
-export const redOpacity = (n: NightLight): number => n.red / 100
+/** The colour temperature for a warmth percent (linear in kelvin, as Windows does). */
+export const kelvinFor = (warmth: number): number => KELVIN_COOL - (warmth / 100) * (KELVIN_COOL - KELVIN_WARM)
+
+/** Black-body colour of a temperature (Tanner Helland's fit, valid 1000-6600 K), as [r, g, b] 0-255. */
+export function kelvinRgb(kelvin: number): [number, number, number] {
+  const t = kelvin / 100
+  const g = 99.4708025861 * Math.log(t) - 161.1195681661
+  const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307
+  const c = (x: number) => Math.round(clamp(x, 0, 255))
+  return [255, c(t >= 66 ? 255 : g), c(b)]
+}
+
+/** The multiply layer's colour: white keeps the page, warmer colours cut blue first, then green. */
+export function warmthColor(n: NightLight): string {
+  const rgb = kelvinRgb(kelvinFor(n.warmth))
+  return 'rgb(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ')'
+}
 export const dimOpacity = (n: NightLight): number => (n.dim / 100) * DIM_CAP
 
 /** Slider steps <-> percent. */
-export const redToStep = (v: number): number => Math.round((v - RED_MIN) / NIGHT_STEP)
-export const stepToRed = (s: number): number => RED_MIN + s * NIGHT_STEP
-export const RED_STEPS = (RED_MAX - RED_MIN) / NIGHT_STEP
+export const warmthToStep = (v: number): number => Math.round((v - WARMTH_MIN) / NIGHT_STEP)
+export const stepToWarmth = (s: number): number => WARMTH_MIN + s * NIGHT_STEP
+export const WARMTH_STEPS = (WARMTH_MAX - WARMTH_MIN) / NIGHT_STEP
 export const dimToStep = (v: number): number => Math.round((v - DIM_MIN) / NIGHT_STEP)
 export const stepToDim = (s: number): number => DIM_MIN + s * NIGHT_STEP
 export const DIM_STEPS = (DIM_MAX - DIM_MIN) / NIGHT_STEP
