@@ -2,6 +2,7 @@
 // (`/suwayomi/api/graphql`, docs/api.md). Queries are written against the v2.x schema;
 // suwayomi-map.ts does the translation.
 
+import { gate401, gateInit, media } from './gate'
 import { joinUrl } from './server'
 import {
   filterChanges, latestPerSeries, mapDownloadStatus, mapCategory, mapChapter, mapChaptersWithSeries, mapExtension, mapFilter,
@@ -54,12 +55,15 @@ export class SuwayomiApi implements MangaApi {
   }
 
   gql<T>(query: string, variables?: Vars): Promise<T> {
+    const gi = gateInit()
     return fetch(this.endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...gi.headers },
+      credentials: gi.credentials,
       body: JSON.stringify({ query, variables: variables || {} }),
     }).then(
       (res) => res.text().then((text) => {
+        gate401(res.status)
         let body: { data?: T; errors?: { message: string }[] } | null = null
         try {
           body = text ? JSON.parse(text) : null
@@ -80,9 +84,9 @@ export class SuwayomiApi implements MangaApi {
     if (!path) return ''
     if (/^[a-z]+:\/\//i.test(path)) return path
     if (this.tvImages) {
-      return joinUrl(this.base, '/api/img?u=' + encodeURIComponent(path) + (width ? '&w=' + width : ''))
+      return media(joinUrl(this.base, '/api/img?u=' + encodeURIComponent(path) + (width ? '&w=' + width : '')))
     }
-    return joinUrl(this.base, SUWAYOMI_PREFIX + path)
+    return media(joinUrl(this.base, SUWAYOMI_PREFIX + path))
   }
 
   serverVersion(): Promise<string> {
