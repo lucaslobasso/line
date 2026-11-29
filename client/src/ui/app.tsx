@@ -43,7 +43,6 @@ import { WindowControls } from './transit/src/WindowControls'
 import * as fullscreen from '../fullscreen'
 import { Nav as ShellNav } from './transit/src/Nav'
 import type { NavStatus } from './transit/src/Nav'
-import markSvg from './transit/mark.svg?raw'
 import { installKeysMode } from './transit/src/keys-mode'
 import { TAB_ORDER, barOrder, navItems, startTab } from './tabs'
 import { UpdateHost } from './update'
@@ -534,7 +533,7 @@ function Main(props: {
     <Ctx.Provider value={ctx}>
       <div class={'app-shell' + (isImmersive(stack[top].route) ? ' nav-off' : '')}>
         <ShellNav
-          brand={{ name: 'Line', markSvg }}
+          brand={{ name: 'Line', glyph: 'brand-line' }}
           items={navTabs.items}
           footerItems={navTabs.foot}
           barOrder={barOrder(navTabs)}

@@ -35,7 +35,7 @@ export function BookMenu(props: {
         {props.actions}
         {props.fs && props.fs.supported ? <FullscreenButton fs={props.fs} /> : null}
       </div>
-      <div class="reader-bottom glass-bar glass-glow" onClick={(e) => e.stopPropagation()}>
+      <div class="reader-bottom glass-bar" onClick={(e) => e.stopPropagation()}>
         {props.bottomStart}
         <div class="reader-slider">
           <span class="reader-slider-label tnum">{props.rtl ? props.rightLabel : props.leftLabel}</span>

@@ -107,14 +107,14 @@ export function LibraryScreen(props: { active: boolean }) {
         <span class="btn-wrap">
           <Button class={'btn-icon btn-ghost' + (filters ? ' is-accent' : '')} icon="filter"
             label={filters ? 'Filter and sort, ' + filters + ' active' : 'Filter and sort'} onClick={() => setSheet(true)} />
-          {filters ? <span class="badge badge-accent btn-badge tnum">{filters}</span> : null}
+          {filters ? <span class="badge badge-paper btn-badge tnum">{filters}</span> : null}
         </span>
         <Button class="btn-icon btn-ghost" icon="refresh" label="Reload" onClick={data.reload} />
         <span class="header-sep" aria-hidden="true" />
         <span class="btn-wrap">
           <Button class="btn-sm btn-collapse" icon="updates" fk="manga-updates"
             label={newChapters ? 'Updates, ' + newChapters + ' new' : 'Updates'} onClick={() => nav.push({ name: 'updates' })}>Updates</Button>
-          {newChapters ? <span class="badge badge-accent btn-badge btn-badge-corner tnum">{newChapters > 99 ? '99+' : newChapters}</span> : null}
+          {newChapters ? <span class="badge badge-paper btn-badge btn-badge-corner tnum">{newChapters > 99 ? '99+' : newChapters}</span> : null}
         </span>
         <Button class="btn-sm btn-collapse" icon="history" fk="manga-history" label="History" onClick={() => nav.push({ name: 'history' })}>History</Button>
       </Header>

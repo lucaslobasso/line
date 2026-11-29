@@ -12,7 +12,7 @@ function Badges(props: { series: Series }) {
   if (!s.unreadCount && !s.downloadCount) return null
   return (
     <div class="card-badges">
-      {s.unreadCount ? <span class="badge badge-secondary" title="Unread">{s.unreadCount}</span> : null}
+      {s.unreadCount ? <span class="badge badge-paper" title="Unread">{s.unreadCount}</span> : null}
       {s.downloadCount ? <span class="badge badge-dl" title="Downloaded">{s.downloadCount}</span> : null}
     </div>
   )

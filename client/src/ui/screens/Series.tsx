@@ -190,8 +190,6 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
 
   return (
     <ScreenFrame active={props.active}>
-      {/* The cover, blown up and blurred behind the header: colour for the glass on top. */}
-      <div class="cover-backdrop" aria-hidden="true"><Cover path={series.coverPath} title="" width={160} /></div>
       <Header back title={series.title}>
         <Button class="btn-icon btn-ghost" icon="refresh" label="Refresh from source" onClick={() => refresh(true)} disabled={refreshing} />
         <Button class="btn-icon btn-ghost" icon="more-vertical" label="More" onClick={() => setSheet('more')} />
