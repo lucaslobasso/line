@@ -30,7 +30,7 @@ export const READING_FONT =
 
 /** Page colours; dark matches the app (Line's --bg, a softened Light Yellow, the accent for links). */
 export const THEME_COLORS: { [t in EpubTheme]: { bg: string; fg: string; link: string } } = {
-  dark: { bg: '#0f0f0d', fg: '#e6e4cc', link: '#3ea36a' },
+  dark: { bg: '#201f1c', fg: '#e6e4cc', link: '#3ea36a' },
   // Line's palette paper: Light Yellow #fefee3 with Onyx text and Turf Green links (17.6:1, 6.0:1).
   sepia: { bg: '#fefee3', fg: '#171614', link: '#2c6e49' },
   light: { bg: '#ffffff', fg: '#1b1b1f', link: '#1a55c4' },
