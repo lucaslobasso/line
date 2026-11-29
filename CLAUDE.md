@@ -79,9 +79,23 @@ The window has no native title bar (transit-ui 0.3.3, docs/integration.md sectio
   `boot.js`, `assemble-shell.mjs`, `wgt.mjs` and `src/ui/transit/src/shell/` are vendored (`use: ["tvshell"]` in transit-ui's config): never edit them.
 - `src/app-config.json` (+ `app-config.ts`, imported first in `main.tsx`) holds id/name/`storagePrefix` `line.`/`tokenHeader: null`/`wgtName`.
   `dbName` and `stateKey` are not set, so they default to `line-ui` / `line.shell`: **never change them** once a TV has the app (`app-config.test.ts` pins them).
-- `SHELL_MIN` (in `assemble.mjs`) stays 1 until the UI needs a newer loader. `markReady()` runs on App mount; `ui/update.tsx` wraps the shared update UI
+- `SHELL_MIN` (in `assemble.mjs`) stays 1 until the UI needs a newer loader (PIN gate: raise to 2 once TRANSIT_SECRET is on and every TV has the new .wgt). `markReady()` runs on App mount; `ui/update.tsx` wraps the shared update UI
   (`UpdateHost` in `Main`, `TvAppPanel` in Settings > About). `installRemoteLog()` is in `main.tsx`, `configureRemoteLog()` follows the saved server in `App`;
   the readers log page/chapter failures with `rlog`.
 - Server: `RemoteLog.cs` (`POST /api/log`, stdout `tvlog ...`, no auth, rate limit per remote IP, no read-back), `/tv` is no-cache + CORS `*` and
   excluded from the SPA fallback. Debug on the TV: `docker logs line | grep tvlog`.
 - Sync: `node ../transit-ui/sync.mjs line`; `npm run transit:verify` checks drift.
+
+## PIN gate (transit-ui 0.5.0, docs/integration.md section 12 there)
+- Server: `server/Line.Server/Transit/TransitAuth.cs` is vendored (never edit; `docker/Dockerfile` copies it into the web stage for `transit:verify`). `Program.cs`: `RunCli`,
+  `AddTransitAuth`, `UseTransitAuth` after CORS, `MapTransitAuth`. Off without `TRANSIT_SECRET`; users in `TRANSIT_USERS` (`/transit/users.json`, mount one volume
+  shared by all transit apps, writable by uid `line`); `TRANSIT_DEVICE_KEY` for TV/Windows. `TransitAuth` gates one prefix, so `/api` uses the DI instance and
+  `/suwayomi/*` (the proxy, outside `/api`) a second `TransitAuth` with `ProtectPrefix = "/suwayomi"` and the same settings (`suwayomiGate` in `Program.cs`).
+  `/api/health` is open (Docker healthcheck). Settings also read from configuration (tests use `UseSetting`). Tests: `GateTests.cs`.
+  Add a user: `printf '1234
+' | docker exec -i line /app/line-server --transit-set-pin kai`.
+- Client: `App` wraps `AppBody` in transit `AuthGate` (only once a server is known); `api/gate.ts` = device header + credentials + 401 -> `notifyUnauthorized()` + `media()`
+  (`?tt=` on every media URL, TV only; the web URL and offline cache keys never change) + `startMediaToken`. `ui/auth-ui.tsx` = Account/Users panels, shown in Settings > Profile.
+  A Line profile (progress per person) is not a sign-in: the PIN decides who may open Line, the profile only splits book progress.
+- Windows: `line.json` `deviceKey` -> `X-Transit-Device` on requests to the server origin only (`MainForm.cs`, WebResourceRequested, all contexts/source kinds).
+  `install.ps1 -DeviceKey` or `TRANSIT_DEVICE_KEY` in `personal-arr\.env`; existing line.json values are kept. TV: `TRANSIT_DEVICE_KEY=<key> npm run wgt`.

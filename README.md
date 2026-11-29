@@ -64,6 +64,11 @@ Open Line in the tablet's browser and choose **Add to Home screen** (or Install)
 - **Needs a secure origin.** Browsers only allow service workers and Cache Storage on `https://` or `http://localhost`. Over plain `http://192.168.x.x` the app works but cannot go offline; put Line behind an HTTPS reverse proxy (or the tablet's browser flag for insecure origins) to use it.
 - **The device decides how much it keeps.** Line asks the browser for persistent storage; very large downloads may still be evicted on a tight tablet.
 
+## PIN gate
+
+Optional, shared with the other transit apps. Set `TRANSIT_SECRET` (and mount one volume at `/transit`, writable, shared by the apps) to make the web UI ask for a per-user PIN; both `/api` and the `/suwayomi` proxy are protected. Without the secret nothing changes. Add the first user with `printf '1234
+' | docker exec -i line /app/line-server --transit-set-pin kai`, or in Settings > Profile while there is no user. The installed TV app and the Windows app skip the PIN with a device key (`TRANSIT_DEVICE_KEY`): build the TV package with `TRANSIT_DEVICE_KEY=<key> npm run wgt`, and give the Windows app `-DeviceKey` in `install.ps1` (or it reads `personal-arr\.env`). Profiles stay as they were: they only split book progress.
+
 ## Windows client
 
 A small WebView2 window that shows the Line server. It never starts a server: Docker (or the NAS) runs it.
