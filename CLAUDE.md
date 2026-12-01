@@ -1,7 +1,7 @@
 # Line
 
 Self-hosted manga + ebook reader. Manga sources come from Suwayomi-Server (runs the real Tachiyomi/Mihon/Keiyoushi
-extension APKs); ebooks (PDF/EPUB/CBZ/CBR) are served by the Line companion. Sibling of `reel` (video) and `tunebox` (music).
+extension APKs); ebooks (PDF/EPUB/CBZ/CBR) are served by the Line companion. Part of the transit family (Terminal, Tube, Line, Route).
 
 ## Layout
 - `client/` TypeScript + Preact 10 + Vite. One web UI for tablet (PWA), Windows (WebView2) and Tizen TV.
@@ -23,7 +23,7 @@ extension APKs); ebooks (PDF/EPUB/CBZ/CBR) are served by the Line companion. Sib
 - `windows/` `Line.Windows` WebView2 CLIENT only (server URL in `line.json` next to the exe, default `http://localhost:7337`;
   retry page when unreachable; `isWindowsApp` = `chrome.webview` exists). No bundled server. `publish.ps1`, `install.ps1`
   (user install to `%LOCALAPPDATA%\Programs\Line`). `dotnet build windows/Line.Windows`.
-- `docker/Dockerfile` builds client + server into one image. Deployed from the `personal-arr` repo (profile `line`)
+- `docker/Dockerfile` builds client + server into one image. Deployed with Docker Compose
   next to a `suwayomi` service; nothing runs as a Windows service.
 
 ## Frameless window (Windows app)
@@ -33,7 +33,7 @@ The window has no native title bar (transit-ui 0.3.3, docs/integration.md sectio
 ## Constraints
 - Tizen 5.0 = Chromium 63: build target es2017 for the Tizen bundle, no optional chaining/nullish in shipped code
   (Vite/esbuild transpiles), no `ResizeObserver`, no CSS `gap` on flex, no `aspect-ratio`. pdf.js must be the legacy build.
-- D-pad navigation via `src/ui/focus.ts` (copied from reel). Every screen must be usable with arrows + Enter + Back.
+- D-pad navigation via `src/ui/focus.ts` (copied from Terminal). Every screen must be usable with arrows + Enter + Back.
 - Touch first on the tablet: tap zones, swipe, pinch-zoom in the reader.
 - The client only ever talks to the Line server origin (Suwayomi through `/suwayomi/*`).
 - Tizen guard (`shells/tizen/assemble.mjs`) also scans epub.js: its `ResizeObserver` uses are feature-detected and allow-listed
@@ -92,10 +92,9 @@ The window has no native title bar (transit-ui 0.3.3, docs/integration.md sectio
   shared by all transit apps, writable by uid `line`); `TRANSIT_DEVICE_KEY` for TV/Windows. `TransitAuth` gates one prefix, so `/api` uses the DI instance and
   `/suwayomi/*` (the proxy, outside `/api`) a second `TransitAuth` with `ProtectPrefix = "/suwayomi"` and the same settings (`suwayomiGate` in `Program.cs`).
   `/api/health` is open (Docker healthcheck). Settings also read from configuration (tests use `UseSetting`). Tests: `GateTests.cs`.
-  Add a user: `printf '1234
-' | docker exec -i line /app/line-server --transit-set-pin kai`.
+  Add a user: `printf '1234\n' | docker exec -i line /app/line-server --transit-set-pin alex`.
 - Client: `App` wraps `AppBody` in transit `AuthGate` (only once a server is known); `api/gate.ts` = device header + credentials + 401 -> `notifyUnauthorized()` + `media()`
   (`?tt=` on every media URL, TV only; the web URL and offline cache keys never change) + `startMediaToken`. `ui/auth-ui.tsx` = Account/Users panels, shown in Settings > Profile.
   A Line profile (progress per person) is not a sign-in: the PIN decides who may open Line, the profile only splits book progress.
 - Windows: `line.json` `deviceKey` -> `X-Transit-Device` on requests to the server origin only (`MainForm.cs`, WebResourceRequested, all contexts/source kinds).
-  `install.ps1 -DeviceKey` or `TRANSIT_DEVICE_KEY` in `personal-arr\.env`; existing line.json values are kept. TV: `TRANSIT_DEVICE_KEY=<key> npm run wgt`.
+  `install.ps1 -DeviceKey` (or, if not given, `TRANSIT_DEVICE_KEY` from a deployment `.env` that the script looks for); existing line.json values are kept. TV: `TRANSIT_DEVICE_KEY=<key> npm run wgt`.
