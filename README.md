@@ -267,7 +267,7 @@ docs/                   API contract
 ## Status and limits
 
 - **Early version (v0.1.0).** Unit tests cover the logic; a headless Chromium run covers the PDF, EPUB and comic readers against the Docker image.
-- **The TV app has not been run on a real TV yet.** It builds and passes an automated Chromium 63 syntax check. It has no PDF reader. Expect rough edges and please report them.
+- **TV app limits.** The TV runs Chromium 63, so the TV app has no PDF reader (pdf.js needs a newer engine). PDFs open on the tablet, PC and browser.
 - **Offline needs https or localhost**, and the cache is the browser's: it can be cleared by the browser. Manga browsing, search and the library need the server; only downloaded chapters and books are available offline.
 - **EPUB** is paginated with a single column; fixed-layout EPUBs are shown as reflowable.
 - **PDF** is rendered one page at a time to a canvas; very large pages are capped at 4096 px.
