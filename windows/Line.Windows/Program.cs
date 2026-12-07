@@ -16,13 +16,18 @@ static class Program
         using var mutex = new Mutex(true, lockName, out var first);
         if (!first)
         {
-            NativeMethods.ShowExisting();
+            if (EventWaitHandle.TryOpenExisting(lockName + ".Show", out var existing))
+            {
+                using (existing) existing.Set();
+            }
+            else NativeMethods.ShowExisting();
             return;
         }
+        using var showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, lockName + ".Show");
 
         Directory.CreateDirectory(DataDir);
         ApplicationConfiguration.Initialize();
-        Application.Run(new MainForm(Settings.Load()));
+        Application.Run(new MainForm(Settings.Load(), showEvent));
     }
 }
 
