@@ -14,9 +14,11 @@
 param(
   [switch]$DesktopShortcut,
   [switch]$Uninstall,
-  # The transit PIN gate's device key (the server's TRANSIT_DEVICE_KEY). Default: TRANSIT_DEVICE_KEY from
-  # personal-arr\.env when that file has it. Written to line.json as "deviceKey"; never printed.
-  [string]$DeviceKey
+  # The transit PIN gate's device key (the server's TRANSIT_DEVICE_KEY). Order: -DeviceKey, $env:TRANSIT_DEVICE_KEY,
+  # then the file given with -EnvFile. Written to line.json as "deviceKey"; never printed.
+  [string]$DeviceKey,
+  # A .env file that holds TRANSIT_DEVICE_KEY (for example the one next to your server's compose file).
+  [string]$EnvFile
 )
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
@@ -49,20 +51,25 @@ $saved = if (Test-Path $keep) { Get-Content -Raw $keep } else { $null }
 Copy-Item -Recurse -Force (Join-Path $src '*') $dest
 if ($saved) { Set-Content -NoNewline -Path $keep -Value $saved }
 
-# Device key for the PIN gate: -DeviceKey, else TRANSIT_DEVICE_KEY from personal-arr\.env. Other line.json values stay.
-if (-not $DeviceKey) {
-  $envFile = Join-Path $env:USERPROFILE 'Documents\GitHub\personal-arr\.env'
-  if (Test-Path $envFile) {
-    $m = Select-String -Path $envFile -Pattern '^\s*TRANSIT_DEVICE_KEY\s*=\s*(.+?)\s*$' | Select-Object -First 1
-    if ($m) { $DeviceKey = $m.Matches[0].Groups[1].Value.Trim('"', "'") }
-  }
+# Reads TRANSIT_DEVICE_KEY from a .env style file. Never printed.
+function Read-DeviceKeyFile([string]$file) {
+  if (-not (Test-Path -LiteralPath $file)) { throw "EnvFile not found: $file" }
+  $m = Select-String -LiteralPath $file -Pattern '^\s*TRANSIT_DEVICE_KEY\s*=\s*(.+?)\s*$' | Select-Object -Last 1
+  if ($m) { return $m.Matches[0].Groups[1].Value.Trim('"', "'") }
+  return $null
 }
+
+# Device key for the PIN gate: -DeviceKey, else $env:TRANSIT_DEVICE_KEY, else the file named by -EnvFile. Other line.json values stay.
+if (-not $DeviceKey) { $DeviceKey = $env:TRANSIT_DEVICE_KEY }
+if (-not $DeviceKey -and $EnvFile) { $DeviceKey = Read-DeviceKeyFile $EnvFile }
 if ($DeviceKey) {
   $cfg = if (Test-Path $keep) { try { Get-Content -Raw $keep | ConvertFrom-Json } catch { $null } } else { $null }
   if (-not $cfg) { $cfg = [pscustomobject]@{ server = 'http://localhost:7337' } }
   $cfg | Add-Member -NotePropertyName deviceKey -NotePropertyValue $DeviceKey -Force
   $cfg | ConvertTo-Json | Set-Content -Encoding utf8 -Path $keep
   Write-Host 'Device key written to line.json (not shown).'
+} else {
+  Write-Host 'No device key (use -DeviceKey, $env:TRANSIT_DEVICE_KEY or -EnvFile <path>): the app shows the web PIN screen if the server gate is on.' -ForegroundColor Yellow
 }
 
 $shell = New-Object -ComObject WScript.Shell

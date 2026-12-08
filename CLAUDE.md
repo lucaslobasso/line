@@ -97,4 +97,4 @@ The window has no native title bar (transit-ui 0.3.3, docs/integration.md sectio
   (`?tt=` on every media URL, TV only; the web URL and offline cache keys never change) + `startMediaToken`. `ui/auth-ui.tsx` = Account/Users panels, shown in Settings > Profile.
   A Line profile (progress per person) is not a sign-in: the PIN decides who may open Line, the profile only splits book progress.
 - Windows: `line.json` `deviceKey` -> `X-Transit-Device` on requests to the server origin only (`MainForm.cs`, WebResourceRequested, all contexts/source kinds).
-  `install.ps1 -DeviceKey` (or, if not given, `TRANSIT_DEVICE_KEY` from a deployment `.env` that the script looks for); existing line.json values are kept. TV: `TRANSIT_DEVICE_KEY=<key> npm run wgt`.
+  `install.ps1 -DeviceKey` (else `$env:TRANSIT_DEVICE_KEY`, else `-EnvFile <path>`; no hard-coded paths); existing line.json values are kept. TV: `TRANSIT_DEVICE_KEY=<key> npm run wgt`.

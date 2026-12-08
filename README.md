@@ -162,7 +162,7 @@ pwsh windows/publish.ps1     # builds dist-windows\Line and a zip (needs the .NE
 pwsh windows/install.ps1     # installs to %LOCALAPPDATA%\Programs\Line with a Start menu shortcut
 ```
 
-The server address is in `line.json` next to `Line.exe` (default `{ "server": "http://localhost:7337" }`). When the server does not answer, the window shows the reason and a **Retry** button. Window position is remembered. With the PIN gate on, run `install.ps1 -DeviceKey <key>` (the server's `TRANSIT_DEVICE_KEY`) so the app skips the PIN.
+The server address is in `line.json` next to `Line.exe` (default `{ "server": "http://localhost:7337" }`). When the server does not answer, the window shows the reason and a **Retry** button. Window position is remembered. With the PIN gate on, run `install.ps1 -DeviceKey <key>` (the server's `TRANSIT_DEVICE_KEY`) so the app skips the PIN. Without `-DeviceKey` the script uses the `TRANSIT_DEVICE_KEY` environment variable, or reads it from a `.env` file you name: `install.ps1 -EnvFile C:\path	o\.env`. The key is never printed.
 
 ### 4. Browser, phone and tablet (PWA)
 
