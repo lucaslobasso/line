@@ -2,6 +2,8 @@
 
 <p align="center"><img src="client/public/icons/icon-192.png" width="96" alt=""></p>
 
+<p align="center"><img src="docs/screenshots/desktop-library.webp" alt="Line: the manga library with covers" width="760"></p>
+
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License MIT"></a>
   <img src="https://img.shields.io/badge/platform-browser%20%7C%20PWA%20%7C%20Samsung%20TV%20%7C%20Windows-lightgrey" alt="Platforms">
@@ -13,18 +15,46 @@ A self-hosted manga and book reader for the tablet, the PC and a Samsung TV. Lin
 
 > **Unofficial.** Line is not affiliated with Suwayomi, Tachiyomi / Mihon, Komikku, Keiyoushi or Samsung. Line ships no sources and no content. You bring your own extensions, and you are responsible for what you read with them.
 
-**[What you get](#what-you-get) · [Requirements](#requirements) · [Install](#install) · [Configuration](#configuration) · [Using it](#using-it) · [How it works](#how-it-works) · [Troubleshooting](#troubleshooting) · [Update](#update) · [Uninstall](#uninstall) · [Development](#development) · [Status and limits](#status-and-limits)**
+**[What you get](#what-you-get) · [How it looks](#how-it-looks) · [Requirements](#requirements) · [Install](#install) · [Configuration](#configuration) · [Using it](#using-it) · [How it works](#how-it-works) · [Troubleshooting](#troubleshooting) · [Update](#update) · [Uninstall](#uninstall) · [Development](#development) · [Status and limits](#status-and-limits)**
 
 ## What you get
 
 - **Manga from the extensions you know.** Browse sources, keep a library with categories, read in paged right-to-left, left-to-right, double-page or webtoon mode, and follow updates.
 - **Books too.** PDF (pdf.js), EPUB (epub.js) and comics in CBZ or CBR, with progress kept per profile.
+- **Night light** for reading in bed: a red tint and dimming, scheduled or on demand.
 - **Offline on the tablet.** Download chapters and books to the device; progress made offline is sent when the connection returns.
 - **Brings your library.** Import a Komikku or Tachiyomi / Mihon backup (`.tachibk`).
 - **One interface everywhere.** Touch on the tablet, remote control on the TV, mouse and keyboard on the PC.
 - **Optional PIN gate**, shared with the other apps of the [transit family](#the-transit-family).
 
-Screenshots and the API contract live in [`docs/`](docs/).
+The API contract is in [`docs/api.md`](docs/api.md).
+
+## How it looks
+
+Pictures of a real library (covers and pages belong to their publishers; Line ships no content).
+
+The series page with its chapters, the reader, and the night light in the reader:
+
+<p>
+  <img src="docs/screenshots/desktop-series.webp" alt="Series page with chapters" width="49%">
+  <img src="docs/screenshots/desktop-reader-night.webp" alt="Reader with the night light on" width="49%">
+</p>
+
+Extensions come from the repositories you add, the same ones Tachiyomi / Mihon users know. Settings > Night light tints the screen red and dims it, and the setting is shared by every device:
+
+<p>
+  <img src="docs/screenshots/desktop-extensions.webp" alt="Search > Extensions: installed extension, updates, available" width="100%">
+</p>
+<p>
+  <img src="docs/screenshots/desktop-night-light.webp" alt="Settings > Night light" width="100%">
+</p>
+
+On a phone or tablet:
+
+<p>
+  <img src="docs/screenshots/phone-home.webp" alt="Phone: home with continue reading" width="24%">
+  <img src="docs/screenshots/phone-reader.webp" alt="Phone: the reader" width="24%">
+</p>
 
 ## Requirements
 
@@ -178,6 +208,8 @@ Build-time: `LINE_COMMIT` (Docker build argument) sets the hash shown in Setting
 ## Using it
 
 **Import a Komikku backup.** Export a backup from Komikku or Tachiyomi / Mihon (a `.tachibk` file). In Line open **Settings > Backup > Import**, pick the file, and Line hands it to Suwayomi's restore. Your library, categories, chapters read and tracking come over. The matching extensions must be installed in Suwayomi: add the same extension repos under **Settings > Manga > Extension repos**, install the extensions, then import.
+
+**Night light.** **Settings > Night light** has Off, Always on and Scheduled, with sliders for the red strength and the dimming, and a live preview. The setting is shared by every device. In a reader, the moon button (or the `N` key, or the yellow key on the TV remote) flips it for the current session unless the mode is Always on.
 
 **Keys (remote or keyboard)**
 
