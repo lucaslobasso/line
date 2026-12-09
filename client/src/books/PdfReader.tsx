@@ -234,7 +234,7 @@ export default function PdfReader(props: { active: boolean; book: Book }) {
           onClose={() => setMenu(false)}
           onBack={() => { saver.flush(); nav.back() }}
           onDetails={() => { saver.flush(); openDetail(nav, { name: 'bookDetail', id: book.id }) }}
-          actions={<Button class="btn-sm btn-ghost" icon="layout" first onClick={setFitMode}>{fitWidth ? 'Fit width' : 'Fit page'}</Button>}
+          actions={<Button class="btn-sm btn-ghost btn-collapse" icon="layout" first label={fitWidth ? 'Fit width' : 'Fit page'} onClick={setFitMode}>{fitWidth ? 'Fit width' : 'Fit page'}</Button>}
         />
       ) : null}
     </div>

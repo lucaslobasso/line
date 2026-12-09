@@ -251,7 +251,7 @@ export default function ComicReader(props: { active: boolean; book: Book }) {
         <BookMenu
           fs={fs}
           title={book.title}
-          subtitle={book.format.toUpperCase() + ' · page ' + (page + 1) + ' of ' + count}
+          subtitle={'Page ' + (page + 1) + ' of ' + count}
           value={page}
           max={Math.max(0, count - 1)}
           leftLabel={String(page + 1)}
@@ -269,7 +269,7 @@ export default function ComicReader(props: { active: boolean; book: Book }) {
           onClose={() => setMenu(false)}
           onBack={() => { saver.flush(); nav.back() }}
           onDetails={() => { saver.flush(); openDetail(nav, { name: 'bookDetail', id: book.id }) }}
-          actions={<Button class="btn-sm btn-ghost" icon="layout" first
+          actions={<Button class="btn-sm btn-ghost btn-collapse" icon="layout" first label={MODE_LABEL[mode]}
             onClick={() => setMode(READER_MODES[(READER_MODES.indexOf(mode) + 1) % READER_MODES.length])}>{MODE_LABEL[mode]}</Button>}
         />
       ) : null}
