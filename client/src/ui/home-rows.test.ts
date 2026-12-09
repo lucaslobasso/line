@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book, Chapter, ChapterWithSeries, Series } from '../api/types'
-import { booksInProgress, chapterProgress, continueReading, recentUpdates, updateBadge } from './home-rows'
+import { ROW_MAX, booksInProgress, chapterProgress, continueReading, bookshelf, recentUpdates, updateBadge } from './home-rows'
 import { visibleHistory } from './screens/list-hide'
 
 const series = (id: number, unread = 0): Series => ({
@@ -44,17 +44,29 @@ describe('recentUpdates', () => {
     expect(r.map((x) => [x.item.chapter.id, x.count])).toEqual([[9, 3], [8, 1]])
   })
 
-  it('does not count read chapters: the badge clears once caught up', () => {
+  it('lists only series with unread new chapters (empty when all are read)', () => {
+    expect(recentUpdates([item(1, 1, { isRead: true }), item(2, 2, { isRead: true })])).toEqual([])
+    const r = recentUpdates([item(1201, 1, { isRead: true }), item(58, 22), item(1200, 1, { isRead: true })])
+    expect(r.map((x) => [x.item.chapter.id, x.count])).toEqual([[58, 1]])
+  })
+
+  it('skips series with older unread chapters (mid-way, not up to date)', () => {
+    // Series 1: 2 new unread, total unread 2 -> up to date. Series 2: 1 new unread but 5 unread in all.
+    const r = recentUpdates([item(9, 1, {}, 2), item(8, 1, {}, 2), item(7, 2, {}, 5), item(6, 3, { isRead: true }, 0)])
+    expect(r.map((x) => [x.item.series.id, x.count])).toEqual([[1, 2]])
+  })
+
+  it('does not count read chapters: the badge drops as they are read', () => {
     // One Piece: 1201, 1200, 1199 fetched and all read (it showed "+3").
     const r = recentUpdates([item(1201, 1, { isRead: true }), item(58, 22), item(1200, 1, { isRead: true }), item(57, 22),
       item(1199, 1, { isRead: true }), item(56, 22, { isRead: true })])
-    expect(r.map((x) => [x.item.chapter.id, x.count])).toEqual([[1201, 0], [58, 2]])
-    expect(r.map((x) => updateBadge(x.count))).toEqual([undefined, '+2'])
+    expect(r.map((x) => [x.item.chapter.id, x.count])).toEqual([[58, 2]])
+    expect(r.map((x) => updateBadge(x.count))).toEqual(['+2'])
   })
 
   it('opens the oldest unread new chapter, else the newest', () => {
     const r = recentUpdates([item(9, 1), item(8, 1, { isRead: true }), item(7, 1), item(6, 1, { isRead: true }), item(5, 2, { isRead: true })])
-    expect(r.map((x) => x.open.chapter.id)).toEqual([7, 5])
+    expect(r.map((x) => x.open.chapter.id)).toEqual([7])
   })
 
   it('labels the badge', () => {
@@ -69,5 +81,25 @@ describe('booksInProgress', () => {
     const b = (id: string, progress: Book['progress']): Book => ({ id, title: id, format: 'epub', folder: '', sizeBytes: 0, addedAt: '', pageCount: null, hasCover: false, progress })
     const p = (finished: boolean) => ({ locator: '', percent: 0.3, updatedAt: '', finished })
     expect(booksInProgress([b('a', p(false)), b('b', null), b('c', p(true))]).map((x) => x.id)).toEqual(['a'])
+  })
+})
+
+describe('bookshelf', () => {
+  const ser = (id: number, patch: Partial<Series> = {}): Series => Object.assign(series(id), { lastReadAt: 0, inLibraryAt: 0 }, patch)
+  const book = (id: string, added: string, progress: Book['progress'] = null): Book =>
+    ({ id, title: id, format: 'epub', folder: '', sizeBytes: 1, addedAt: added, pageCount: 1, hasCover: false, progress })
+  const key = (e: ReturnType<typeof bookshelf>[number]) => (e.kind === 'manga' ? 'm' + e.series.id : 'b' + e.book.id)
+
+  it('mixes manga and books, newest read / opened first, finished manga included', () => {
+    const lib = [ser(1, { lastReadAt: 3000, unreadCount: 0 }), ser(2, { inLibraryAt: 1000 }), ser(3, { lastReadAt: 500, inLibraryAt: 100 })]
+    const bs = [book('x', new Date(2000).toISOString()), book('y', new Date(10).toISOString(), { locator: '1', percent: 0.5, updatedAt: new Date(4000).toISOString(), finished: false })]
+    expect(bookshelf(lib, bs).map(key)).toEqual(['by', 'm1', 'bx', 'm2', 'm3'])
+  })
+
+  it('caps at ROW_MAX and handles empty input', () => {
+    const lib = Array.from({ length: 20 }, (_, i) => ser(i + 1, { lastReadAt: i }))
+    expect(bookshelf(lib, [])).toHaveLength(ROW_MAX)
+    expect(bookshelf(lib, []).map(key)[0]).toBe('m20')
+    expect(bookshelf([], [])).toEqual([])
   })
 })
