@@ -34,7 +34,7 @@ export class CompanionApi {
     return joinUrl(this.base, path)
   }
 
-  private request<T>(method: string, path: string, body?: BodyInit | object, withProfile?: boolean): Promise<T> {
+  private request<T>(method: string, path: string, body?: BodyInit | object, withProfile?: boolean, keepalive?: boolean): Promise<T> {
     const headers: { [k: string]: string } = { Accept: 'application/json' }
     if (withProfile) headers['X-Line-Profile'] = this.profileId
     let payload: BodyInit | undefined
@@ -45,7 +45,9 @@ export class CompanionApi {
       payload = JSON.stringify(body)
     }
     const gi = gateInit()
-    return fetch(this.url(path), { method, headers: { ...headers, ...gi.headers }, body: payload, credentials: gi.credentials }).then(
+    const init: RequestInit = { method, headers: { ...headers, ...gi.headers }, body: payload, credentials: gi.credentials }
+    if (keepalive) init.keepalive = true
+    return fetch(this.url(path), init).then(
       (res) => {
         gate401(res.status)
         if (res.status === 204) return undefined as unknown as T
@@ -111,8 +113,9 @@ export class CompanionApi {
   putCover(id: string, image: Blob): Promise<void> {
     return this.request('PUT', '/api/books/' + encodeURIComponent(id) + '/cover', image)
   }
+  /** Small, and often sent as the reader is backgrounded or closed, so it uses fetch keepalive. */
   putProgress(id: string, p: { locator: string; percent: number; finished: boolean }): Promise<BookProgress> {
-    return this.request('PUT', '/api/books/' + encodeURIComponent(id) + '/progress', p, true)
+    return this.request('PUT', '/api/books/' + encodeURIComponent(id) + '/progress', p, true, true)
   }
   upload(file: File, folder?: string): Promise<Book> {
     const form = new FormData()

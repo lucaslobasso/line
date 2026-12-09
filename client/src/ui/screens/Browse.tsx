@@ -1,10 +1,11 @@
 // The Search tab (was Browse): Sources (search all of them, a language filter, open one to browse
 // it) and Extensions (installed, updates, available; install / update / uninstall; extension stores).
 
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Extension, Source } from '../../api/types'
 import { loadLanguages, saveLanguages } from '../../store'
 import { useApp } from '../app'
+import { usePullRefresh } from '../transit/src/use-pull-refresh'
 import {
   Button, ChipTabs, Header, Loader, Message, Row, Sheet, TextField, Toggle, errorText, useAsync,
 } from '../components'
@@ -46,9 +47,11 @@ function SourcesTab(props: { langs: string[] }) {
   const sources = useAsync(() => manga.sources(), [manga])
   const [query, setQuery] = useState('')
   const search = () => { if (query.trim()) nav.push({ name: 'search', query: query.trim() }) }
+  const page = useRef<HTMLDivElement>(null)
+  usePullRefresh(page, sources.reload)
 
   return (
-    <div class="page" data-vscroll="">
+    <div class="page" data-vscroll="" ref={page}>
       <div class="toolbar">
         <TextField value={query} onInput={setQuery} onSubmit={search} placeholder="Search all sources" icon="search" type="search" first />
         <Button primary onClick={search}>Search</Button>
@@ -98,6 +101,8 @@ function ExtensionsTab(props: { langs: string[] }) {
   const [busy, setBusy] = useState<{ [pkg: string]: string }>({})
   const [query, setQuery] = useState('')
   const [stores, setStores] = useState(false)
+  const page = useRef<HTMLDivElement>(null)
+  usePullRefresh(page, list.reload, { enabled: !stores })
 
   const act = (e: Extension, what: 'install' | 'update' | 'uninstall') => {
     setBusy(Object.assign({}, busy, { [e.pkgName]: what }))
@@ -133,7 +138,7 @@ function ExtensionsTab(props: { langs: string[] }) {
   )
 
   return (
-    <div class="page" data-vscroll="">
+    <div class="page" data-vscroll="" ref={page}>
       <div class="toolbar">
         <TextField value={query} onInput={setQuery} placeholder="Filter extensions" icon="search" first />
         <Button class="btn-icon btn-ghost" icon="refresh" label="Check for updates" onClick={() => { setRefresh(refresh + 1) }} />

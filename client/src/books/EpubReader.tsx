@@ -23,7 +23,7 @@ import {
   LINE_HEIGHTS, MARGINS, THEMES, THEME_COLORS, epubRules, locationsKey, percentFromLocation, stepFont,
 } from './epub-prefs'
 import type { EpubPrefs } from './epub-prefs'
-import { DebouncedProgress } from './progress'
+import { DebouncedProgress, flushOnHide } from './progress'
 import '../reader/reader.css'
 
 const SLIDER_STEPS = 1000
@@ -53,6 +53,9 @@ export default function EpubReader(props: { active: boolean; book: Book }) {
 
   const saver = useMemo(() => new DebouncedProgress((p) => sendBookProgress(companion, book.id, p)), [companion, book.id])
   useEffect(() => () => saver.flush(), [saver])
+  useEffect(() => flushOnHide(() => saver.flush()), [saver])
+  // Another page pushed on top of the reader: save now too.
+  useEffect(() => { if (!props.active) saver.flush() }, [props.active, saver])
 
   const applyPrefs = (p: EpubPrefs) => {
     const r = rendition.current

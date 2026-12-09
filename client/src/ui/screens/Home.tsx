@@ -4,8 +4,10 @@
 // in home-rows.ts; each row links to its full page (History, Updates, Books).
 
 import type { ComponentChildren } from 'preact'
+import { useRef } from 'preact/hooks'
 import type { Book, HistoryItem } from '../../api/types'
 import { useApp } from '../app'
+import { usePullRefresh } from '../transit/src/use-pull-refresh'
 import { Button, Cover, Header, Message, Spinner, chapterLabel, useAsync, useFirstFocus, useReactivated } from '../components'
 import { ROW_MAX, booksInProgress, chapterProgress, continueReading, recentUpdates, updateBadge } from '../home-rows'
 import { BookCard } from './Books'
@@ -25,12 +27,10 @@ export function HomeScreen(props: { active: boolean }) {
   const recent = useAsync(() => (books ? companion.books({ sort: 'recent' }) : Promise.resolve([] as Book[])), [companion, books, profile])
   const added = useAsync(() => (books ? companion.books({ sort: 'added' }) : Promise.resolve([] as Book[])), [companion, books, profile])
   // The tab stays mounted: back from a reader or another tab, refresh the rows in place.
-  useReactivated(props.active, () => {
-    history.reload()
-    updates.reload()
-    recent.reload()
-    added.reload()
-  })
+  const reloadAll = () => Promise.all([history.reload(), updates.reload(), recent.reload(), added.reload()]).then(() => undefined)
+  useReactivated(props.active, reloadAll)
+  const page = useRef<HTMLDivElement>(null)
+  usePullRefresh(page, reloadAll, { enabled: props.active })
 
   // Not what Remove / Clear all hid on History (same list as the History page).
   const reading = continueReading(visibleHistory(history.data || [], historyHidden, ''))
@@ -52,7 +52,7 @@ export function HomeScreen(props: { active: boolean }) {
   return (
     <div class="tab-screen">
       <Header title="Home" />
-      <div class="page home" data-vscroll="">
+      <div class="page home" data-vscroll="" ref={page}>
         {loading ? <Spinner /> : null}
         {empty ? (
           <Message icon="home" title="Nothing to continue yet" text="Add series from Search, then read a chapter: it shows up here, with new chapters.">
@@ -60,7 +60,7 @@ export function HomeScreen(props: { active: boolean }) {
           </Message>
         ) : null}
         {reading.length || readingBooks.length ? (
-          <Shelf title="Continue reading" link="History" lead onLink={() => nav.push({ name: 'history' })}>
+          <Shelf title="Continue reading" link="History" onLink={() => nav.push({ name: 'history' })}>
             {reading.map((it) => (
               <ResumeCard key={'m' + it.series.id} item={it} first={first()} onOpen={() => resumeHistory(manga, nav, toast, it)} />
             ))}
@@ -90,12 +90,12 @@ export function HomeScreen(props: { active: boolean }) {
   )
 }
 
-/** `lead`: the first row, its title on a paper pill (transit .title-paper). */
-function Shelf(props: { title: string; link: string; lead?: boolean; onLink: () => void; children: ComponentChildren }) {
+/** A row: its title (every row the same) and a link button to the full page. */
+function Shelf(props: { title: string; link: string; onLink: () => void; children: ComponentChildren }) {
   return (
     <section class="shelf">
       <div class="shelf-head">
-        <h2 class="shelf-title">{props.lead ? <span class="title-paper">{props.title}</span> : props.title}</h2>
+        <h2 class="shelf-title">{props.title}</h2>
         <Button class="btn-sm btn-secondary" label={'All ' + props.link.toLowerCase()} onClick={props.onLink}>{props.link}</Button>
       </div>
       <div class="shelf-row" data-hscroll="">{props.children}</div>

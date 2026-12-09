@@ -95,7 +95,7 @@ html.win-app .header { padding-right: var(--chrome-w); }
   text-overflow: ellipsis;
 }
 .header-h-sub { font-size: var(--fs-lg); }
-.header-sub { margin-top: 0.2rem; color: var(--muted); font-size: var(--fs-sm); }
+.header-sub { margin-top: 0.2rem; color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .header-actions { flex: none; display: flex; align-items: center; min-height: var(--ctl-h); margin-left: var(--s2); }
 .header-actions .btn { margin: 0 0 0 var(--s1); }
 /* Splits a header's own tools from its links to other pages (Manga: Updates, History). */
@@ -160,7 +160,17 @@ html.win-app .header { padding-right: var(--chrome-w); }
 .shelf-sub { margin-left: 0.6rem; color: var(--muted); font-weight: 400; }
 /* Home: a row title with its "see all" link on the right. */
 .shelf-head { display: flex; align-items: center; justify-content: space-between; }
-.shelf-head .shelf-title { min-width: 0; }
+/* Same as Terminal's .row-title: plain paper-coloured text, no pill, padding or extra top margin. */
+.shelf-head .shelf-title {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  letter-spacing: var(--ls-tight);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .shelf-head .btn { flex: none; }
 /* Runs to the page edges like Tube's shelves and Terminal's rows; the padding keeps the first
    card on the gutter and leaves room for the focus scale and ring. */
@@ -333,7 +343,16 @@ html.tv .series-cover { width: 18rem; }
 .toolbar-search .field { max-width: 40rem; }
 /* Header actions that drop their text on narrow screens (the icon and its title stay). */
 @media (max-width: 640px) {
+  /* Label gone: a round icon button like .btn-icon (the base .btn keeps its text padding and the
+     icon's -0.3rem / 0.6rem margins, which left the glyph ~5px left of centre in a wider pill). */
+  .btn-collapse { width: var(--ctl-h-sm); padding: 0; }
+  .btn-collapse .icon { margin: 0; }
   .btn-collapse .btn-label { display: none; }
+  /* Pull-to-refresh replaces the Reload button; its room goes to the title (7 actions left the
+     title column ~20px wide, so "Manga" was cut and "22 series" wrapped over two lines). */
+  .btn-phone-hide { display: none; }
+  .header-sep { display: none; }
+  .header-actions .btn { margin-left: 0.2rem; }
 }
 
 /* ---- TV app panel (transit-ui shell/update.tsx: Settings > About) -------------------------- */

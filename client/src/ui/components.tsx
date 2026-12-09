@@ -21,7 +21,7 @@ export interface AsyncState<T> {
   error: Error | undefined
   loading: boolean
   /** Runs the request again, keeping the current data on screen meanwhile. */
-  reload(): void
+  reload(): Promise<void>
   /** Replaces the data locally (optimistic updates). */
   set(data: T): void
 }
@@ -37,10 +37,10 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): AsyncState<T
   fnRef.current = fn
   const gen = useRef(0)
 
-  const run = (clear: boolean) => {
+  const run = (clear: boolean): Promise<void> => {
     const g = ++gen.current
     setState((s) => ({ data: clear ? undefined : s.data, loading: true }))
-    fnRef.current().then(
+    return fnRef.current().then(
       (data) => { if (g === gen.current) setState({ data, loading: false }) },
       (e) => { if (g === gen.current) setState((s) => ({ data: s.data, error: toError(e), loading: false })) },
     )

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { countChanged, defaultFilterValues } from '../../api/suwayomi-map'
 import type { BrowseKind, FilterValue, Series, SortValue, SourceFilter, TriState } from '../../api/types'
 import { ScreenFrame, useApp } from '../app'
+import { usePullRefresh } from '../transit/src/use-pull-refresh'
 import {
   Button, ChipTabs, CoverGrid, Header, Message, Row, SeriesCard, Sheet, Spinner, TextField, Toggle, errorText,
   useAsync, useNearEnd,
@@ -34,13 +35,13 @@ export function SourceScreen(props: { active: boolean; id: string; query?: strin
   const gen = useRef(0)
   const scroller = useRef<HTMLDivElement>(null)
 
-  const load = (reset: boolean) => {
+  const load = (reset: boolean): Promise<void> => {
     const cur = reset ? EMPTY : res
-    if (cur.loading || (!reset && !cur.hasNext)) return
+    if (cur.loading || (!reset && !cur.hasNext)) return Promise.resolve()
     const g = reset ? ++gen.current : gen.current
     const page = cur.page + 1
     setRes(Object.assign({}, cur, { loading: true, error: undefined }))
-    manga.browse(props.id, kind, page, kind === 'search' ? submitted : undefined, filters || undefined, applied).then(
+    return manga.browse(props.id, kind, page, kind === 'search' ? submitted : undefined, filters || undefined, applied).then(
       (r) => {
         if (g !== gen.current) return
         // Sources repeat entries across pages now and then; keep the first.
@@ -58,6 +59,7 @@ export function SourceScreen(props: { active: boolean; id: string; query?: strin
     load(true)
   }, [kind, submitted, applied])
 
+  usePullRefresh(scroller, () => load(true), { enabled: props.active && !sheet })
   useNearEnd(scroller, () => { if (!res.loading && res.hasNext && !res.error) load(false) }, [res])
 
   const openFilters = () => {

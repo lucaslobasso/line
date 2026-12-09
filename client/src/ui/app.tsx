@@ -104,6 +104,8 @@ export interface AppCtx {
   toast(text: string): void
   /** Unread chapters fetched since Updates was last opened (the Manga tab and Updates button badge). */
   newChapters: number
+  /** Recounts the Updates badge now (resolves when the count is in). */
+  checkUpdates(): Promise<void>
 }
 
 const Ctx = createContext<AppCtx | null>(null)
@@ -460,7 +462,7 @@ function Main(props: {
   // last opened (one small query at start, every 15 minutes and on leaving a reader, so chapters
   // just read drop out; opening Updates clears it).
   const [newChapters, setNewChapters] = useState(0)
-  const recheck = useRef<() => void>(() => undefined)
+  const recheck = useRef<() => Promise<void>>(() => Promise.resolve())
   const topName = stack[stack.length - 1].route.name
   const wasReader = useRef(false)
   useEffect(() => {
@@ -479,7 +481,7 @@ function Main(props: {
       const seen = loadJson<number>(UPDATES_SEEN) || Date.now() - WEEK
       // Not what Clear / Remove hid on Updates (same logic as the list, shared across devices).
       const hiddenP = fetchSynced<UpdatesHidden>(props.companionOk ? companion : null, UPDATES_HIDDEN_KEY, sanitizeUpdates, EMPTY_UPDATES)
-      Promise.all([manga.updates(100), hiddenP]).then(([items, hidden]) => {
+      return Promise.all([manga.updates(100), hiddenP]).then(([items, hidden]) => {
         if (!live) return
         setNewChapters(visibleUpdates(items, hidden, 'unread').filter((it) => it.chapter.fetchedAt > seen).length)
       }, () => undefined)
@@ -550,6 +552,7 @@ function Main(props: {
     nav,
     toast,
     newChapters,
+    checkUpdates: () => recheck.current(),
   }
   const navTabs = navItems(newChapters, props.booksEnabled)
   const top = stack.length - 1

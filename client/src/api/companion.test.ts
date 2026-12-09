@@ -104,3 +104,14 @@ describe('synced state', () => {
     expect(calls[0].init.body).toBe('{"before":2,"series":{}}')
   })
 })
+
+describe('CompanionApi.putProgress', () => {
+  it('sends book progress with keepalive so it survives the page being hidden or closed', async () => {
+    const calls = mockFetch(200, { locator: '3', percent: 0.3, updatedAt: '', finished: false })
+    const api = new CompanionApi('')
+    await api.putProgress('b1', { locator: '3', percent: 0.3, finished: false })
+    await api.rescan().then(undefined, () => undefined)
+    expect(calls[0].init.keepalive).toBe(true)
+    expect(calls[1].init.keepalive).toBeUndefined()
+  })
+})
