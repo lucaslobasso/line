@@ -2,11 +2,12 @@
 // a continue button for series in progress. Top right: Updates (new chapters, with the badge) and
 // History, pages pushed on top of this tab.
 
-import { useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 import type { Category, Series } from '../../api/types'
 import { loadLibraryView, saveLibraryView } from '../../store'
 import type { LibraryMode, LibrarySize, LibrarySort, LibraryView } from '../../store'
 import { useApp } from '../app'
+import { usePullRefresh } from '../transit/src/use-pull-refresh'
 import {
   Button, Chip, ChipTabs, Header, Message, Row, Sheet, Spinner, TextField, Toggle, errorText, useAsync, useFirstFocus,
   useReactivated,
@@ -28,11 +29,12 @@ const SIZES: { size: LibrarySize; label: string }[] = [
 ]
 
 export function LibraryScreen(props: { active: boolean }) {
-  const { manga, nav, toast, newChapters } = useApp()
+  const { manga, nav, toast, newChapters, checkUpdates } = useApp()
   const data = useAsync(() => Promise.all([manga.categories(), manga.library()]), [manga])
   // The tab stays mounted: back from a series or another tab, refresh unread counts in place.
   useReactivated(props.active, data.reload)
   useFirstFocus(!!data.data, props.active)
+  const page = useRef<HTMLDivElement>(null)
 
   const [view, setViewState] = useState<LibraryView>(loadLibraryView)
   const [query, setQuery] = useState('')
@@ -97,6 +99,7 @@ export function LibraryScreen(props: { active: boolean }) {
     body = <Spinner />
   }
 
+  usePullRefresh(page, () => Promise.all([data.reload(), checkUpdates()]).then(() => undefined), { enabled: props.active && !sheet })
   const nextMode = MODES[(MODES.findIndex((m) => m.mode === view.mode) + 1) % MODES.length]
   const curMode = MODES.filter((m) => m.mode === view.mode)[0]
   return (
@@ -110,7 +113,7 @@ export function LibraryScreen(props: { active: boolean }) {
             label={filters ? 'Filter and sort, ' + filters + ' active' : 'Filter and sort'} onClick={() => setSheet(true)} />
           {filters ? <span class="badge badge-paper btn-badge tnum">{filters}</span> : null}
         </span>
-        <Button class="btn-icon btn-ghost" icon="refresh" label="Reload" onClick={data.reload} />
+        <Button class="btn-icon btn-ghost btn-phone-hide" icon="refresh" label="Reload" onClick={data.reload} />
         <span class="header-sep" aria-hidden="true" />
         <span class="btn-wrap">
           <Button class="btn-sm btn-collapse" icon="updates" fk="manga-updates"
@@ -135,7 +138,7 @@ export function LibraryScreen(props: { active: boolean }) {
           onSelect={(i) => setView(Object.assign({}, view, { tab: i }))}
         />
       ) : null}
-      <div class="page" data-vscroll="">{body}</div>
+      <div class="page" data-vscroll="" ref={page}>{body}</div>
       {sheet ? <LibrarySheet view={view} setView={setView} onClose={() => setSheet(false)} /> : null}
     </div>
   )

@@ -1,12 +1,13 @@
 // History: the last chapter read of each series, newest first. Opening resumes it. A page on top
 // of the Manga tab (its History button), so it has a back button.
 
-import { useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 import type { HistoryItem } from '../../api/types'
 import { ScreenFrame, useApp } from '../app'
 import type { Nav } from '../app'
 import type { MangaApi } from '../../api/types'
 import { useSyncedState } from '../synced-state'
+import { usePullRefresh } from '../transit/src/use-pull-refresh'
 import { ConfirmDialog } from '../Dialog'
 import { Button, Header, Loader, Message, Row, Sheet, TextField, chapterLabel, errorText, useAsync, useReactivated } from '../components'
 import { resumeTarget } from '../chapters'
@@ -40,6 +41,9 @@ export function HistoryScreen(props: { active: boolean }) {
   // Coming back from the reader: show the new position.
   useReactivated(props.active, list.reload)
 
+  const page = useRef<HTMLDivElement>(null)
+  usePullRefresh(page, list.reload, { enabled: props.active && !menu && !confirmClear })
+
   const resume = (it: HistoryItem) => resumeHistory(manga, nav, toast, it)
 
   const all = list.data || []
@@ -56,7 +60,7 @@ export function HistoryScreen(props: { active: boolean }) {
           <TextField value={query} onInput={setQuery} placeholder="Search history" icon="search" type="search" first />
         </div>
       ) : null}
-      <div class="page" data-vscroll="">
+      <div class="page" data-vscroll="" ref={page}>
         <Loader state={list}>
           {() => open.length === 0
             ? <Message icon="history" title={all.length ? 'History cleared' : 'Nothing read yet'}

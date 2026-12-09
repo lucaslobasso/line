@@ -16,6 +16,23 @@ export function resumeIndex(progress: BookProgress | null | undefined, count: nu
   return Math.min(n, count - 1)
 }
 
+/**
+ * Calls `flush` as soon as the page is hidden or going away (tab switch, PWA backgrounded or
+ * killed, navigation), before a debounce can fire; the progress request is sent with keepalive so
+ * it survives the page. Returns the remover.
+ */
+export function flushOnHide(flush: () => void): () => void {
+  const onVisibility = () => { if (document.visibilityState === 'hidden') flush() }
+  document.addEventListener('visibilitychange', onVisibility)
+  window.addEventListener('pagehide', flush)
+  window.addEventListener('beforeunload', flush)
+  return () => {
+    document.removeEventListener('visibilitychange', onVisibility)
+    window.removeEventListener('pagehide', flush)
+    window.removeEventListener('beforeunload', flush)
+  }
+}
+
 export interface BookProgressPatch {
   locator: string
   percent: number

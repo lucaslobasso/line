@@ -15,7 +15,7 @@ import { Button, Spinner, errorText } from '../ui/components'
 import { focusFirst } from '../ui/focus'
 import { FullscreenChip, useReaderFullscreen } from '../reader/use-fullscreen'
 import { BookMenu } from './BookMenu'
-import { pagePercent, resumeIndex } from './progress'
+import { flushOnHide, pagePercent, resumeIndex } from './progress'
 import { pdfjs } from './pdfjs'
 import type { PdfDocument } from './pdfjs'
 import '../reader/reader.css'
@@ -44,6 +44,9 @@ export default function PdfReader(props: { active: boolean; book: Book }) {
     locator: String(p.lastPageRead), percent: pagePercent(p.lastPageRead, countRef.current), finished: p.isRead,
   })), [companion, book.id])
   useEffect(() => () => saver.flush(), [saver])
+  useEffect(() => flushOnHide(() => saver.flush()), [saver])
+  // Another page pushed on top of the reader: save now too.
+  useEffect(() => { if (!props.active) saver.flush() }, [props.active, saver])
 
   // Load the document (the URL is the server's file endpoint; pdf.js asks for byte ranges).
   useEffect(() => {

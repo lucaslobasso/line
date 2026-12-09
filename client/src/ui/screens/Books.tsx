@@ -10,6 +10,7 @@ import { bookKey } from '../../offline/index-store'
 import { offlineIndex } from '../../offline/sync'
 import { isTizen } from '../../platform'
 import { useApp } from '../app'
+import { usePullRefresh } from '../transit/src/use-pull-refresh'
 import {
   Button, ChipTabs, CoverGrid, Header, Loader, Message, Row, Sheet, TextField, errorText, useAsync, useMenuEvent, useReactivated,
 } from '../components'
@@ -27,6 +28,10 @@ export function BooksScreen(props: { active?: boolean }) {
     [companion, sort, submitted, companionOk, profile])
   // Back from a reader: progress bars and covers moved on.
   useReactivated(props.active !== false, () => { if (companionOk) books.reload() })
+
+  const page = useRef<HTMLDivElement>(null)
+  usePullRefresh(page, () => (companionOk ? companion.rescan().then(books.reload, books.reload) : Promise.resolve()),
+    { enabled: props.active !== false && !menu })
 
   const upload = (files: FileList | null) => {
     if (!files || !files.length) return
@@ -71,7 +76,7 @@ export function BooksScreen(props: { active?: boolean }) {
         current={sort}
         onSelect={setSort}
       />
-      <div class="page" data-vscroll="">
+      <div class="page" data-vscroll="" ref={page}>
         <Loader state={books}>
           {(list) => list.length === 0
             ? submitted
@@ -136,7 +141,6 @@ export function BookCard(props: { book: Book; onSelect: () => void; onMenu?: () 
         {pct ? <div class="card-shade" /> : null}
         {pct ? <div class="progress card-progress"><div class="progress-fill" style={{ width: pct + '%' }} /></div> : null}
         <div class="card-badges">
-          <span class="badge badge-scrim">{b.format.toUpperCase()}</span>
           {b.progress && b.progress.finished ? <span class="badge badge-scrim">Read</span> : null}
           {stored ? <span class="badge badge-dl">Offline</span> : busy ? <span class="badge badge-scrim">Downloading</span> : null}
         </div>

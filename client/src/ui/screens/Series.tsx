@@ -14,6 +14,7 @@ import type { ReaderMode } from '../../reader/paging'
 import { loadSeriesMode, saveSeriesMode } from '../../store'
 import { requestExtensionsTab } from '../browse-intent'
 import { ScreenFrame, useApp, useKeys } from '../app'
+import { usePullRefresh } from '../transit/src/use-pull-refresh'
 import {
   Button, Chip, Cover, Header, Icon, Message, Row, Sheet, Spinner, Toggle, chapterLabel, errorText, joinDot, useAsync, useFirstFocus,
   useReactivated,
@@ -70,6 +71,10 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
       (e) => { toast(errorText(e)); setChapters((c) => c || []) },
     ).then(() => setRefreshing(false))
   }
+
+  const page = useRef<HTMLDivElement>(null)
+  // Pull down: fetch the chapter list and details from the source (same as the header's refresh button).
+  usePullRefresh(page, () => refresh(true), { enabled: props.active && !refreshing && !sheet && !menu })
 
   const reloadChapters = () => manga.chapters(props.id).then(setChapters, () => undefined)
 
@@ -194,7 +199,7 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
         <Button class="btn-icon btn-ghost" icon="refresh" label="Refresh from source" onClick={() => refresh(true)} disabled={refreshing} />
         <Button class="btn-icon btn-ghost" icon="more-vertical" label="More" onClick={() => setSheet('more')} />
       </Header>
-      <div class="page series-page" data-vscroll="">
+      <div class="page series-page" data-vscroll="" ref={page}>
         <section class="series-hero">
           <div class="series-cover"><Cover path={series.coverPath} title={series.title} width={480} /></div>
           <div class="series-info">

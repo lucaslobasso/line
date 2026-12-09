@@ -6,6 +6,7 @@ import type { ComponentChildren } from 'preact'
 import type { ChapterWithSeries, LibraryUpdateProgress } from '../../api/types'
 import { ScreenFrame, useApp } from '../app'
 import { useSyncedState } from '../synced-state'
+import { usePullRefresh } from '../transit/src/use-pull-refresh'
 import {
   Button, ChipTabs, Header, Loader, Message, Row, Sheet, chapterLabel, errorText, relativeDate, useAsync, useReactivated,
 } from '../components'
@@ -29,14 +30,15 @@ export function UpdatesScreen(props: { active: boolean }) {
   /** Chapters in the server's download queue (waiting or downloading), for the Downloads button. */
   const [queued, setQueued] = useState(0)
   const loadQueued = () => {
-    manga.downloadQueue().then(
+    return manga.downloadQueue().then(
       (q) => setQueued(q.filter((d) => d.state === 'queued' || d.state === 'downloading').length),
       () => undefined,
     )
   }
-  useEffect(loadQueued, [manga])
-  useReactivated(props.active, loadQueued)
+  useEffect(() => { loadQueued() }, [manga])
+  useReactivated(props.active, () => { loadQueued() })
   const timer = useRef(0)
+  const page = useRef<HTMLDivElement>(null)
   /** An update was just asked for: an idle answer with no jobs means Suwayomi skipped everything. */
   const requested = useRef(false)
 
@@ -79,6 +81,7 @@ export function UpdatesScreen(props: { active: boolean }) {
   }
 
   const running = progress && progress.running
+  usePullRefresh(page, () => Promise.all([list.reload(), loadQueued()]).then(() => undefined), { enabled: props.active && !menu })
   return (
     <ScreenFrame active={props.active}>
       <Header back title="Updates" subtitle={running ? 'Updating ' + progress!.finished + ' / ' + (progress!.total || '…') : undefined}>
@@ -101,7 +104,7 @@ export function UpdatesScreen(props: { active: boolean }) {
           items={[{ id: 'all', label: 'All' }, { id: 'unread', label: 'Unread' }, { id: 'downloaded', label: 'Downloaded' }]}
         />
       ) : null}
-      <div class="page" data-vscroll="">
+      <div class="page" data-vscroll="" ref={page}>
         <Loader state={list}>
           {() => all.length === 0
             ? <Message icon="updates" title="No updates yet" text="Add series to your library, then update it." />

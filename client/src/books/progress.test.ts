@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DebouncedProgress, pagePercent, resumeIndex } from './progress'
+import { DebouncedProgress, flushOnHide, pagePercent, resumeIndex } from './progress'
 
 describe('pagePercent', () => {
   it('runs from 0 at the first page to 1 at the last', () => {
@@ -71,5 +71,59 @@ describe('DebouncedProgress', () => {
     d.report({ locator: 'a', percent: 0.1, finished: false })
     d.flush()
     expect(send).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('flushOnHide', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  function fakePage() {
+    const doc = new Map<string, () => void>()
+    const win = new Map<string, () => void>()
+    const state = { visibilityState: 'visible' }
+    vi.stubGlobal('document', {
+      get visibilityState() { return state.visibilityState },
+      addEventListener: (t: string, f: () => void) => doc.set(t, f),
+      removeEventListener: (t: string) => doc.delete(t),
+    })
+    vi.stubGlobal('window', {
+      addEventListener: (t: string, f: () => void) => win.set(t, f),
+      removeEventListener: (t: string) => win.delete(t),
+    })
+    return { doc, win, state }
+  }
+
+  it('flushes when the page is hidden or leaves, not when it becomes visible', () => {
+    const page = fakePage()
+    const flush = vi.fn()
+    flushOnHide(flush)
+    page.doc.get('visibilitychange')!()
+    expect(flush).not.toHaveBeenCalled()
+    page.state.visibilityState = 'hidden'
+    page.doc.get('visibilitychange')!()
+    expect(flush).toHaveBeenCalledTimes(1)
+    page.win.get('pagehide')!()
+    page.win.get('beforeunload')!()
+    expect(flush).toHaveBeenCalledTimes(3)
+  })
+
+  it('removes its listeners', () => {
+    const page = fakePage()
+    const off = flushOnHide(() => undefined)
+    expect(page.doc.size + page.win.size).toBe(3)
+    off()
+    expect(page.doc.size + page.win.size).toBe(0)
+  })
+
+  it('sends a pending debounced position at once', async () => {
+    const page = fakePage()
+    const sent: string[] = []
+    const saver = new DebouncedProgress((p) => { sent.push(p.locator); return Promise.resolve() }, 60000)
+    flushOnHide(() => saver.flush())
+    saver.report({ locator: 'epubcfi(/6/4)', percent: 0.3, finished: false })
+    expect(sent).toEqual([])
+    page.state.visibilityState = 'hidden'
+    page.doc.get('visibilitychange')!()
+    expect(sent).toEqual(['epubcfi(/6/4)'])
   })
 })

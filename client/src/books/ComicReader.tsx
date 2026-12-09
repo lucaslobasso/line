@@ -20,7 +20,7 @@ import { rlog } from '../ui/transit/src/shell/remote-log'
 import { focusFirst } from '../ui/focus'
 import { FullscreenChip, useReaderFullscreen } from '../reader/use-fullscreen'
 import { BookMenu } from './BookMenu'
-import { pagePercent, resumeIndex } from './progress'
+import { flushOnHide, pagePercent, resumeIndex } from './progress'
 import '../reader/reader.css'
 
 export default function ComicReader(props: { active: boolean; book: Book }) {
@@ -46,6 +46,9 @@ export default function ComicReader(props: { active: boolean; book: Book }) {
     locator: String(p.lastPageRead), percent: pagePercent(p.lastPageRead, countRef.current), finished: p.isRead,
   })), [companion, book.id])
   useEffect(() => () => saver.flush(), [saver])
+  useEffect(() => flushOnHide(() => saver.flush()), [saver])
+  // Another page pushed on top of the reader: save now too.
+  useEffect(() => { if (!props.active) saver.flush() }, [props.active, saver])
 
   const url = (i: number) => companion.bookPageUrl(book.id, i, isTizen ? pageImageWidth() : undefined)
 
