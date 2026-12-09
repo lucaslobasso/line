@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Chapter } from '../api/types'
-import { continueChapter, filterChapters, selectionInfo, toggleAll, toggleSelected } from './chapters'
+import { continueChapter, filterChapters, resumeTarget, selectionInfo, toggleAll, toggleSelected } from './chapters'
 
 function ch(id: number, extra: Partial<Chapter> = {}): Chapter {
   return Object.assign({
@@ -10,10 +10,37 @@ function ch(id: number, extra: Partial<Chapter> = {}): Chapter {
 }
 
 describe('continueChapter', () => {
-  it('is the oldest unread chapter, else the first', () => {
+  it('is the oldest unread chapter', () => {
     expect(continueChapter([ch(3), ch(1, { isRead: true }), ch(2)])!.id).toBe(2)
-    expect(continueChapter([ch(2, { isRead: true }), ch(1, { isRead: true })])!.id).toBe(1)
+    expect(continueChapter([ch(2), ch(1)])!.id).toBe(1)
     expect(continueChapter([])).toBeNull()
+  })
+
+  it('caught up: the chapter read last, not chapter 1', () => {
+    const all = [ch(3, { isRead: true, lastReadAt: 300 }), ch(2, { isRead: true, lastReadAt: 200 }), ch(1, { isRead: true, lastReadAt: 100 })]
+    expect(continueChapter(all)!.id).toBe(3)
+    // Re-read an old one last: that one.
+    all[2].lastReadAt = 400
+    expect(continueChapter(all)!.id).toBe(1)
+    // Marked read without reading (no read times): the newest.
+    expect(continueChapter([ch(2, { isRead: true }), ch(1, { isRead: true })])!.id).toBe(2)
+  })
+})
+
+describe('resumeTarget', () => {
+  it('resumes an unfinished chapter where it was left', () => {
+    expect(resumeTarget(ch(5, { lastPageRead: 3 }), [])).toEqual({ chapterId: 5, keepPlace: false })
+  })
+
+  it('continues a finished chapter with the next unread one', () => {
+    const all = [ch(5, { isRead: true }), ch(6, { isRead: true }), ch(7), ch(8)]
+    expect(resumeTarget(all[0], all)).toEqual({ chapterId: 7, keepPlace: false })
+  })
+
+  it('keeps the place in the newest chapter once it was finished (nothing after it)', () => {
+    const last = ch(1201, { isRead: true, lastPageRead: 17, pageCount: 18 })
+    const all = [last, ch(1200, { isRead: true })]
+    expect(resumeTarget(last, all)).toEqual({ chapterId: 1201, keepPlace: true })
   })
 })
 

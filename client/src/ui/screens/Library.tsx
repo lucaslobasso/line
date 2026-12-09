@@ -48,7 +48,8 @@ export function LibraryScreen(props: { active: boolean }) {
   const resume = (s: Series) => {
     manga.chapters(s.id).then((cs) => {
       const c = continueChapter(cs)
-      if (c) nav.push({ name: 'reader', seriesId: s.id, chapterId: c.id })
+      // Caught up: the chapter read last, where it was left (see continueChapter).
+      if (c) nav.push({ name: 'reader', seriesId: s.id, chapterId: c.id, keepPlace: c.isRead })
       else open(s)
     }, (e) => toast(errorText(e)))
   }

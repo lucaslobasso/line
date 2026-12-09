@@ -36,7 +36,7 @@ interface Loaded {
   start: number
 }
 
-export function MangaReader(props: { active: boolean; seriesId: number; chapterId: number }) {
+export function MangaReader(props: { active: boolean; seriesId: number; chapterId: number; keepPlace?: boolean }) {
   const { manga, prefs, setPrefs, nav, toast } = useApp()
   const [mode, setModeState] = useState<ReaderMode>(() => loadSeriesMode(props.seriesId) || prefs.defaultMode)
   const [chapters, setChapters] = useState<Chapter[] | null>(null)
@@ -60,6 +60,23 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
 
   const saver = useMemo(() => new ProgressSaver((id, p) => sendChapterProgress(manga, id, p)), [manga])
   useEffect(() => () => saver.flush(), [saver])
+  // A phone / tablet PWA is often backgrounded or killed straight from the reader, before the
+  // debounce fires and without unmounting it: send the position as soon as the page is hidden
+  // (the request is sent with keepalive, so it survives the page going away).
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === 'hidden') saver.flush() }
+    const onPageHide = () => saver.flush()
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('beforeunload', onPageHide)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('beforeunload', onPageHide)
+    }
+  }, [saver])
+  // Another page pushed on top of the reader: save now too.
+  useEffect(() => { if (!props.active) saver.flush() }, [props.active, saver])
 
   useEffect(() => {
     setScreenSaver(!look.keepAwake)
@@ -86,8 +103,11 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
   const chapter = chapters && loaded ? chapters.find((c) => c.id === loaded.chapterId) || null : null
   const adj = chapters && loaded ? adjacentChapters(chapters, loaded.chapterId) : { prev: null, next: null }
 
-  /** Opens a chapter; `at` = 'resume' | 'start' | 'end'. */
-  const openChapter = (chapterId: number, at: 'resume' | 'start' | 'end', list?: Chapter[]) => {
+  /**
+   * Opens a chapter; `at` = 'resume' | 'start' | 'end'. `keepPlace`: 'resume' opens a finished
+   * chapter where it was left (see resumePage).
+   */
+  const openChapter = (chapterId: number, at: 'resume' | 'start' | 'end', list?: Chapter[], keepPlace?: boolean) => {
     saver.flush()
     setError('')
     setLoaded(null)
@@ -97,8 +117,10 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
     pagesOf(chapterId).then((pages) => {
       const all = list || chapters || []
       const ch = all.find((c) => c.id === chapterId)
-      if (ch && ch.isRead) saver.knownRead(chapterId)
-      const start = at === 'end' ? Math.max(0, pages.length - 1) : at === 'start' || !ch ? 0 : resumePage(ch, pages.length)
+      // What the server has: reopening a chapter where it was left sends nothing (a new chapter
+      // still reports page 1 at once, which puts it in History).
+      if (ch && (ch.isRead || ch.lastPageRead > 0)) saver.known(chapterId, { lastPageRead: ch.lastPageRead, isRead: ch.isRead })
+      const start = at === 'end' ? Math.max(0, pages.length - 1) : at === 'start' || !ch ? 0 : resumePage(ch, pages.length, keepPlace)
       setLoaded({ chapterId, pages, start })
       setPage(start)
     }, (e) => { rlog('reader', 'chapter ' + chapterId + ' did not open: ' + errorText(e), 'error'); setError(loadErrorText(e)) })
@@ -108,7 +130,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
     manga.series(props.seriesId).then((s) => setSeriesTitle(s.title), () => undefined)
     manga.chapters(props.seriesId).then((list) => {
       setChapters(list)
-      openChapter(props.chapterId, 'resume', list)
+      openChapter(props.chapterId, 'resume', list, props.keepPlace)
     }, (e) => {
       // Offline: the downloaded chapters of this series are the chapter list.
       const saved = offlineIndex.chaptersOf(props.seriesId)
@@ -117,7 +139,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
       const first = offlineIndex.get(chapterKey(props.chapterId))
       if (first && first.seriesTitle) setSeriesTitle(first.seriesTitle)
       setChapters(saved)
-      openChapter(props.chapterId, 'resume', saved)
+      openChapter(props.chapterId, 'resume', saved, props.keepPlace)
     })
   }, [manga, props.seriesId, props.chapterId])
 

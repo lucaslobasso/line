@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book, Chapter, ChapterWithSeries, Series } from '../api/types'
-import { booksInProgress, chapterProgress, continueReading, recentUpdates } from './home-rows'
+import { booksInProgress, chapterProgress, continueReading, recentUpdates, updateBadge } from './home-rows'
 import { visibleHistory } from './screens/list-hide'
 
 const series = (id: number, unread = 0): Series => ({
@@ -39,9 +39,28 @@ describe('chapterProgress', () => {
 })
 
 describe('recentUpdates', () => {
-  it('shows each series once, its newest chapter, with a count', () => {
+  it('shows each series once, its newest chapter, with a count of unread', () => {
     const r = recentUpdates([item(9, 1), item(8, 2), item(7, 1), item(6, 1)])
     expect(r.map((x) => [x.item.chapter.id, x.count])).toEqual([[9, 3], [8, 1]])
+  })
+
+  it('does not count read chapters: the badge clears once caught up', () => {
+    // One Piece: 1201, 1200, 1199 fetched and all read (it showed "+3").
+    const r = recentUpdates([item(1201, 1, { isRead: true }), item(58, 22), item(1200, 1, { isRead: true }), item(57, 22),
+      item(1199, 1, { isRead: true }), item(56, 22, { isRead: true })])
+    expect(r.map((x) => [x.item.chapter.id, x.count])).toEqual([[1201, 0], [58, 2]])
+    expect(r.map((x) => updateBadge(x.count))).toEqual([undefined, '+2'])
+  })
+
+  it('opens the oldest unread new chapter, else the newest', () => {
+    const r = recentUpdates([item(9, 1), item(8, 1, { isRead: true }), item(7, 1), item(6, 1, { isRead: true }), item(5, 2, { isRead: true })])
+    expect(r.map((x) => x.open.chapter.id)).toEqual([7, 5])
+  })
+
+  it('labels the badge', () => {
+    expect(updateBadge(0)).toBeUndefined()
+    expect(updateBadge(1)).toBe('New')
+    expect(updateBadge(3)).toBe('+3')
   })
 })
 

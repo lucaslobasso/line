@@ -203,7 +203,7 @@ export function SeriesScreen(props: { active: boolean; id: number }) {
             <div class="series-meta">{joinDot([STATUS_LABEL[series.status], series.sourceName])}</div>
             <div class="series-actions">
               {resume ? (
-                <Button primary first icon="play" onClick={() => open(resume)}>
+                <Button primary first icon="play" onClick={() => nav.push({ name: 'reader', seriesId: props.id, chapterId: resume.id, keepPlace: resume.isRead })}>
                   {started ? 'Resume ' + chapterLabel(resume).replace(/^Vol\.\S+\s+/, '') : 'Start reading'}
                 </Button>
               ) : null}

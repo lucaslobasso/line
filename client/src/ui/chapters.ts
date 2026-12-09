@@ -5,11 +5,31 @@ import type { Chapter } from '../api/types'
 
 export type ChapterFilter = 'all' | 'unread' | 'bookmarked' | 'downloaded'
 
-/** The chapter to continue with: the oldest unread one, or the first. */
+/**
+ * The chapter to continue with: the oldest unread one. Caught up (everything read): the chapter
+ * read last, which the reader opens where it was left (`keepPlace`), not chapter 1 or its first
+ * page. Nothing at all: null.
+ */
 export function continueChapter(chapters: Chapter[]): Chapter | null {
   const asc = chapters.slice().sort((a, b) => a.sourceOrder - b.sourceOrder)
   const unread = asc.filter((c) => !c.isRead)
-  return unread[0] || asc[0] || null
+  if (unread.length) return unread[0]
+  let last: Chapter | null = null
+  for (const c of asc) if (!last || c.lastReadAt >= last.lastReadAt) last = c
+  return last
+}
+
+/**
+ * Resuming from a History entry (also Home's Continue reading): an unfinished chapter opens where
+ * it was left; a finished one continues with the next unread chapter after it, like Mihon. With
+ * none after it (the newest chapter was finished), the finished chapter opens where it was left
+ * (its last page) instead of from the start.
+ */
+export function resumeTarget(current: Chapter, chapters: Chapter[]): { chapterId: number; keepPlace: boolean } {
+  if (!current.isRead) return { chapterId: current.id, keepPlace: false }
+  const next = chapters.filter((c) => c.sourceOrder > current.sourceOrder && !c.isRead)
+    .sort((a, b) => a.sourceOrder - b.sourceOrder)[0]
+  return next ? { chapterId: next.id, keepPlace: false } : { chapterId: current.id, keepPlace: true }
 }
 
 export function filterChapters(all: Chapter[], filter: ChapterFilter, newestFirst: boolean): Chapter[] {
