@@ -18,6 +18,7 @@ import {
 } from '../store'
 import type { ReaderPrefs } from '../store'
 import { BookScreen } from '../books/BookScreen'
+import { BookDetailScreen } from './screens/BookDetail'
 import { MENU_EVENT, Toast } from './components'
 import { currentScope, ensureFocus, focusEl, focused, focusFirst, isShown, move, popScope, pushScope } from './focus'
 import { LongPress } from './longpress'
@@ -72,6 +73,8 @@ export type Route =
   | { name: 'reader'; seriesId: number; chapterId: number; keepPlace?: boolean }
   /** A book from the Line companion. BookScreen (src/books/) picks the reader by format. */
   | { name: 'book'; id: string }
+  /** A book's detail page (BookDetail): opens the reader. */
+  | { name: 'bookDetail'; id: string }
 
 interface Entry {
   key: number
@@ -85,6 +88,8 @@ export interface Nav {
   tab(tab: Tab): void
   back(): void
   current(): Route
+  /** The route right under the current one (null at the root). */
+  below(): Route | null
 }
 
 export interface AppCtx {
@@ -406,6 +411,10 @@ function Main(props: {
         const s = stackRef.current
         return s[s.length - 1].route
       },
+      below() {
+        const s = stackRef.current
+        return s.length > 1 ? s[s.length - 2].route : null
+      },
     }
     return n
   }, [])
@@ -584,6 +593,7 @@ function Main(props: {
               case 'search': return <GlobalSearch key={e.key} active={active} query={r.query} />
               case 'reader': return <MangaReader key={e.key} active={active} seriesId={r.seriesId} chapterId={r.chapterId} keepPlace={r.keepPlace} />
               case 'book': return <BookScreen key={e.key} active={active} id={r.id} />
+              case 'bookDetail': return <BookDetailScreen key={e.key} active={active} id={r.id} />
               default: return null
             }
           })}

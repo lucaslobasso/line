@@ -15,6 +15,7 @@ import type { Action } from '../platform'
 import { loadEpubPrefs, loadJson, saveEpubPrefs, saveJson } from '../store'
 import { swipeStep, tapAction } from '../reader/paging'
 import { useApp, useKeys } from '../ui/app'
+import { openDetail } from '../ui/nav-target'
 import { Button, Choice, Row, Sheet, Spinner, errorText } from '../ui/components'
 import { focusFirst } from '../ui/focus'
 import { FullscreenChip, useReaderFullscreen } from '../reader/use-fullscreen'
@@ -277,6 +278,7 @@ export default function EpubReader(props: { active: boolean; book: Book }) {
           onSeek={seek}
           onClose={() => setMenu(false)}
           onBack={() => { saver.flush(); nav.back() }}
+          onDetails={() => { saver.flush(); openDetail(nav, { name: 'bookDetail', id: book.id }) }}
           bottomStart={<Button class="btn-sm" icon="library" first onClick={() => setSheet('toc')}>Contents</Button>}
           actions={<Button class="btn-sm btn-ghost" icon="settings" onClick={() => setSheet('settings')}>Text</Button>}
         />

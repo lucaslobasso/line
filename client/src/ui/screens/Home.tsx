@@ -81,7 +81,7 @@ export function HomeScreen(props: { active: boolean }) {
         {newBooks.length ? (
           <Shelf title="Recently added books" link="Books" onLink={() => nav.tab('books')}>
             {newBooks.map((b) => (
-              <BookCard key={b.id} book={b} onSelect={() => nav.push({ name: 'book', id: b.id })} />
+              <BookCard key={b.id} book={b} onSelect={() => nav.push({ name: 'bookDetail', id: b.id })} />
             ))}
           </Shelf>
         ) : null}

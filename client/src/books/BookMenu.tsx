@@ -20,6 +20,8 @@ export function BookMenu(props: {
   onSeek: (v: number) => void
   onClose: () => void
   onBack: () => void
+  /** The title opens the book's detail page. */
+  onDetails: () => void
   rtl?: boolean
   fs?: ReaderFullscreen
   /** Extra buttons next to the slider (the TOC of an EPUB). */
@@ -29,10 +31,10 @@ export function BookMenu(props: {
     <div class="reader-menu" onClick={props.onClose}>
       <div class="reader-top glass-bar glass-bar-top" onClick={(e) => e.stopPropagation()}>
         <Button class="btn-icon btn-ghost" icon="chevron-left" label="Back" onClick={props.onBack} />
-        <div class="reader-titles">
+        <button type="button" class="reader-titles reader-titles-btn" data-f="" tabIndex={-1} title="Details" onClick={props.onDetails}>
           <div class="reader-title no-liga">{props.title}</div>
           {props.subtitle ? <div class="reader-sub">{props.subtitle}</div> : null}
-        </div>
+        </button>
         {props.actions}
         <NightButton />
         {props.fs && props.fs.supported ? <FullscreenButton fs={props.fs} /> : null}
