@@ -7,7 +7,7 @@ import type { ComponentChildren } from 'preact'
 import type { Book, HistoryItem } from '../../api/types'
 import { useApp } from '../app'
 import { Button, Cover, Header, Message, Spinner, chapterLabel, useAsync, useFirstFocus, useReactivated } from '../components'
-import { ROW_MAX, booksInProgress, chapterProgress, continueReading, recentUpdates } from '../home-rows'
+import { ROW_MAX, booksInProgress, chapterProgress, continueReading, recentUpdates, updateBadge } from '../home-rows'
 import { BookCard } from './Books'
 import { HIDDEN_KEY as HISTORY_HIDDEN_KEY, resumeHistory } from './History'
 import { useSyncedState } from '../synced-state'
@@ -73,8 +73,8 @@ export function HomeScreen(props: { active: boolean }) {
           <Shelf title="Recent updates" link="Updates" onLink={() => nav.push({ name: 'updates' })}>
             {newest.map((u) => (
               <MangaCard key={u.item.chapter.id} title={u.item.series.title} path={u.item.series.coverPath} first={first()}
-                sub={chapterLabel(u.item.chapter)} badge={u.count > 1 ? '+' + u.count : 'New'}
-                onOpen={() => nav.push({ name: 'reader', seriesId: u.item.series.id, chapterId: u.item.chapter.id })} />
+                sub={chapterLabel(u.item.chapter)} badge={updateBadge(u.count)}
+                onOpen={() => nav.push({ name: 'reader', seriesId: u.open.series.id, chapterId: u.open.chapter.id, keepPlace: u.open.chapter.isRead })} />
             ))}
           </Shelf>
         ) : null}

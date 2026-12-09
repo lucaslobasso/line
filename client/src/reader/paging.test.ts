@@ -107,6 +107,13 @@ describe('progress', () => {
     expect(resumePage({ isRead: false, lastPageRead: 50 }, 20)).toBe(19)
   })
 
+  it('opens a finished chapter where it was left when asked to keep the place (caught up)', () => {
+    // One Piece ch. 1201: read, lastPageRead 17 of 18 pages.
+    expect(resumePage({ isRead: true, lastPageRead: 17 }, 18, true)).toBe(17)
+    expect(resumePage({ isRead: true, lastPageRead: 17 }, 18, false)).toBe(0)
+    expect(resumePage({ isRead: true, lastPageRead: 40 }, 18, true)).toBe(17)
+  })
+
   it('preloads ahead, then one behind', () => {
     expect(preloadIndexes(5, 10, 3)).toEqual([6, 7, 8, 4])
     expect(preloadIndexes(8, 10, 3, 0)).toEqual([9])
@@ -200,6 +207,28 @@ describe('ProgressSaver', () => {
     saver.report(2, 0, 10)
     saver.flush()
     expect(sent).toEqual([{ id: 2, patch: { lastPageRead: 0, isRead: true } }])
+  })
+
+  it('does not resend the position the server already has when a chapter is reopened', () => {
+    saver.known(3, { lastPageRead: 17, isRead: true })
+    saver.report(3, 17, 18)
+    vi.advanceTimersByTime(1000)
+    saver.flush()
+    expect(sent).toEqual([])
+    expect(saver.hasPending()).toBe(false)
+    // Moving on is still saved, and a known-read chapter stays read.
+    saver.report(3, 5, 18)
+    expect(saver.hasPending()).toBe(true)
+    saver.flush()
+    expect(sent).toEqual([{ id: 3, patch: { lastPageRead: 5, isRead: true } }])
+  })
+
+  it('sends a pending page at once on flush (the page is hidden before the debounce)', () => {
+    saver.report(1, 6, 10)
+    saver.flush()
+    expect(sent).toEqual([{ id: 1, patch: { lastPageRead: 6, isRead: false } }])
+    vi.advanceTimersByTime(5000)
+    expect(sent.length).toBe(1)
   })
 
   it('flushes when the chapter changes and skips duplicates', () => {

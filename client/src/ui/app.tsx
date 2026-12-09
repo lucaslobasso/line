@@ -68,7 +68,8 @@ export type Route =
   | { name: 'updates' }
   /** The last chapter read of each series (the Manga tab's History button). */
   | { name: 'history' }
-  | { name: 'reader'; seriesId: number; chapterId: number }
+  /** `keepPlace`: open a finished chapter where it was left, not at its start (resuming a caught-up series). */
+  | { name: 'reader'; seriesId: number; chapterId: number; keepPlace?: boolean }
   /** A book from the Line companion. BookScreen (src/books/) picks the reader by format. */
   | { name: 'book'; id: string }
 
@@ -456,12 +457,25 @@ function Main(props: {
   const current = tabOf(stack[0].route)
 
   // Updates badge (on Manga and its Updates button): unread chapters fetched since Updates was
-  // last opened (one small query at start and every 15 minutes; opening Updates clears it).
+  // last opened (one small query at start, every 15 minutes and on leaving a reader, so chapters
+  // just read drop out; opening Updates clears it).
   const [newChapters, setNewChapters] = useState(0)
+  const recheck = useRef<() => void>(() => undefined)
+  const topName = stack[stack.length - 1].route.name
+  const wasReader = useRef(false)
+  useEffect(() => {
+    const reader = topName === 'reader' || topName === 'book'
+    const left = wasReader.current && !reader
+    wasReader.current = reader
+    if (!left) return
+    // After the reader's last progress write has landed.
+    const t = window.setTimeout(() => recheck.current(), 1500)
+    return () => window.clearTimeout(t)
+  }, [topName])
   useEffect(() => {
     if (props.offlineOnly) return
     let live = true
-    const check = () => {
+    const check = recheck.current = () => {
       const seen = loadJson<number>(UPDATES_SEEN) || Date.now() - WEEK
       // Not what Clear / Remove hid on Updates (same logic as the list, shared across devices).
       const hiddenP = fetchSynced<UpdatesHidden>(props.companionOk ? companion : null, UPDATES_HIDDEN_KEY, sanitizeUpdates, EMPTY_UPDATES)
@@ -565,7 +579,7 @@ function Main(props: {
               case 'updates': return <UpdatesScreen key={e.key} active={active} />
               case 'history': return <HistoryScreen key={e.key} active={active} />
               case 'search': return <GlobalSearch key={e.key} active={active} query={r.query} />
-              case 'reader': return <MangaReader key={e.key} active={active} seriesId={r.seriesId} chapterId={r.chapterId} />
+              case 'reader': return <MangaReader key={e.key} active={active} seriesId={r.seriesId} chapterId={r.chapterId} keepPlace={r.keepPlace} />
               case 'book': return <BookScreen key={e.key} active={active} id={r.id} />
               default: return null
             }

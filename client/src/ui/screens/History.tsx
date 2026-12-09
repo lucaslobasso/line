@@ -9,6 +9,7 @@ import type { MangaApi } from '../../api/types'
 import { useSyncedState } from '../synced-state'
 import { ConfirmDialog } from '../Dialog'
 import { Button, Header, Loader, Message, Row, Sheet, TextField, chapterLabel, errorText, useAsync, useReactivated } from '../components'
+import { resumeTarget } from '../chapters'
 import { ChapterItem } from './items'
 import { EMPTY_HISTORY, clearHistory, removeHistory, sanitizeHistory, visibleHistory } from './list-hide'
 import type { HistoryHidden } from './list-hide'
@@ -22,11 +23,10 @@ export function resumeHistory(manga: MangaApi, nav: Nav, toast: (t: string) => v
     nav.push({ name: 'reader', seriesId: it.series.id, chapterId: it.chapter.id })
     return
   }
-  // Finished: continue with the next chapter, like Tachiyomi's resume button.
+  // Finished: continue with the next chapter (or, caught up, its last page; see resumeTarget).
   manga.chapters(it.series.id).then((chs) => {
-    const next = chs.filter((c) => c.sourceOrder > it.chapter.sourceOrder && !c.isRead)
-      .sort((a, b) => a.sourceOrder - b.sourceOrder)[0]
-    nav.push({ name: 'reader', seriesId: it.series.id, chapterId: next ? next.id : it.chapter.id })
+    const t = resumeTarget(it.chapter, chs)
+    nav.push({ name: 'reader', seriesId: it.series.id, chapterId: t.chapterId, keepPlace: t.keepPlace })
   }, (e) => toast(errorText(e)))
 }
 

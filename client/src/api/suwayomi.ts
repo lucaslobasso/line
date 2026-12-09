@@ -54,14 +54,17 @@ export class SuwayomiApi implements MangaApi {
     return joinUrl(this.base, SUWAYOMI_PREFIX + '/api/graphql')
   }
 
-  gql<T>(query: string, variables?: Vars): Promise<T> {
+  /** `keepalive`: the request outlives the page (progress sent while the PWA is hidden or closed). */
+  gql<T>(query: string, variables?: Vars, keepalive?: boolean): Promise<T> {
     const gi = gateInit()
-    return fetch(this.endpoint, {
+    const init: RequestInit = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...gi.headers },
       credentials: gi.credentials,
       body: JSON.stringify({ query, variables: variables || {} }),
-    }).then(
+    }
+    if (keepalive) init.keepalive = true
+    return fetch(this.endpoint, init).then(
       (res) => res.text().then((text) => {
         gate401(res.status)
         let body: { data?: T; errors?: { message: string }[] } | null = null
@@ -221,6 +224,8 @@ export class SuwayomiApi implements MangaApi {
     return this.gql(
       'mutation($ids: [Int!]!, $p: UpdateChapterPatchInput!) { updateChapters(input: { ids: $ids, patch: $p }) { chapters { id } } }',
       { ids, p: patch },
+      // Small, and often sent as the reader is backgrounded or closed (see MangaReader).
+      true,
     ).then(() => undefined)
   }
 

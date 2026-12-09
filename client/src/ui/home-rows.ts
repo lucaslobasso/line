@@ -22,24 +22,43 @@ export function chapterProgress(it: HistoryItem): number {
   return p > 1 ? 1 : p
 }
 
+export interface RecentUpdate {
+  /** The series' newest listed chapter (the card). */
+  item: ChapterWithSeries
+  /** How many of its listed chapters are still unread (the badge; 0 = caught up, no badge). */
+  count: number
+  /** What a tap opens: the oldest unread listed chapter, else the newest one. */
+  open: ChapterWithSeries
+}
+
 /**
  * Recent updates: the newest chapter of each series from the Updates list (input newest first,
- * already without what Clear / Remove hid there), with how many new chapters that series has.
+ * already without what Clear / Remove hid there), with how many of its new chapters are unread.
+ * Read chapters do not count, so the badge drops as they are read and clears once caught up.
  */
-export function recentUpdates(items: ChapterWithSeries[]): { item: ChapterWithSeries; count: number }[] {
-  const out: { item: ChapterWithSeries; count: number }[] = []
+export function recentUpdates(items: ChapterWithSeries[]): RecentUpdate[] {
+  const out: RecentUpdate[] = []
   const at: { [seriesId: number]: number } = {}
   for (const it of items) {
-    const i = at[it.series.id]
-    if (i !== undefined) {
-      out[i].count++
-      continue
+    let i = at[it.series.id]
+    if (i === undefined) {
+      if (out.length >= ROW_MAX) continue
+      i = at[it.series.id] = out.length
+      out.push({ item: it, count: 0, open: it })
     }
-    if (out.length >= ROW_MAX) continue
-    at[it.series.id] = out.length
-    out.push({ item: it, count: 1 })
+    if (!it.chapter.isRead) {
+      const u = out[i]
+      u.count++
+      // Input is newest first: the last unread one seen is the oldest.
+      u.open = it
+    }
   }
   return out
+}
+
+/** The badge on a Recent updates card: '+N' unread, 'New' for one, none when caught up. */
+export function updateBadge(count: number): string | undefined {
+  return count > 1 ? '+' + count : count === 1 ? 'New' : undefined
 }
 
 /** Books started and not finished on this profile (input: the "recent" list, newest first). */

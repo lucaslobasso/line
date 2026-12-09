@@ -168,9 +168,13 @@ export function progressFor(page: number, count: number): ProgressPatch {
   return { lastPageRead: p, isRead: count > 0 && p >= count - 1 }
 }
 
-/** Where to open a chapter: where it was left, or the start when it was finished. */
-export function resumePage(ch: { isRead: boolean; lastPageRead: number }, count: number): number {
-  if (ch.isRead || count <= 0) return 0
+/**
+ * Where to open a chapter: where it was left, or the start when it was finished (re-reading it,
+ * like Mihon). `keepPlace`: a finished chapter opens where it was left too: resuming a series
+ * whose last chapter is read and has nothing after it (caught up) lands on the page it ended on.
+ */
+export function resumePage(ch: { isRead: boolean; lastPageRead: number }, count: number, keepPlace = false): number {
+  if ((ch.isRead && !keepPlace) || count <= 0) return 0
   return Math.max(0, Math.min(ch.lastPageRead, count - 1))
 }
 
@@ -275,6 +279,20 @@ export class ProgressSaver {
   /** A chapter that was read before: re-reading it never marks it unread. */
   knownRead(chapterId: number): void {
     this.readDone[chapterId] = true
+  }
+
+  /**
+   * What the server already has for a chapter being opened: reporting the same position again
+   * sends nothing (opening a chapter must not rewrite its progress or bump its read time).
+   */
+  known(chapterId: number, stored: ProgressPatch): void {
+    if (stored.isRead) this.readDone[chapterId] = true
+    this.sent[chapterId] = stored.lastPageRead + ':' + stored.isRead
+  }
+
+  /** A report is waiting for its debounce (flush it before the page goes away). */
+  hasPending(): boolean {
+    return !!this.pending
   }
 
   report(chapterId: number, page: number, count: number): void {

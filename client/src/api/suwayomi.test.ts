@@ -29,4 +29,17 @@ describe('SuwayomiApi errors', () => {
     expect(isNetworkError(e)).toBe(false)
     expect(String(e.message)).toBe('bad field')
   })
+
+  it('sends chapter progress with keepalive so it survives the page being hidden or closed', async () => {
+    const inits: RequestInit[] = []
+    vi.stubGlobal('fetch', (_u: string, init: RequestInit) => {
+      inits.push(init)
+      return Promise.resolve(new Response(JSON.stringify({ data: { updateChapters: { chapters: [] } } }), { status: 200 }))
+    })
+    const api = new SuwayomiApi('')
+    await api.updateChapters([7], { lastPageRead: 3, isRead: false })
+    await api.gql('{ x }').then(undefined, () => undefined)
+    expect(inits[0].keepalive).toBe(true)
+    expect(inits[1].keepalive).toBeUndefined()
+  })
 })
