@@ -15,6 +15,7 @@ import {
 import type { ReaderMode, Slot, View } from '../reader/paging'
 import { loadBookMode, saveBookMode } from '../store'
 import { useApp, useKeys } from '../ui/app'
+import { openDetail } from '../ui/nav-target'
 import { Button, Spinner, errorText } from '../ui/components'
 import { rlog } from '../ui/transit/src/shell/remote-log'
 import { focusFirst } from '../ui/focus'
@@ -267,6 +268,7 @@ export default function ComicReader(props: { active: boolean; book: Book }) {
           }}
           onClose={() => setMenu(false)}
           onBack={() => { saver.flush(); nav.back() }}
+          onDetails={() => { saver.flush(); openDetail(nav, { name: 'bookDetail', id: book.id }) }}
           actions={<Button class="btn-sm btn-ghost" icon="layout" first
             onClick={() => setMode(READER_MODES[(READER_MODES.indexOf(mode) + 1) % READER_MODES.length])}>{MODE_LABEL[mode]}</Button>}
         />

@@ -14,6 +14,7 @@ import type { ReaderFullscreen } from './use-fullscreen'
 import { loadSeriesLook, loadSeriesMode, saveSeriesLook, saveSeriesMode } from '../store'
 import { requestExtensionsTab } from '../ui/browse-intent'
 import { ScreenFrame, useApp, useKeys } from '../ui/app'
+import { openDetail } from '../ui/nav-target'
 import { NightButton } from '../ui/nightlight'
 import { Button, RangeSlider, Spinner, chapterLabel, errorText } from '../ui/components'
 import { focusKey } from '../ui/focus'
@@ -548,6 +549,7 @@ export function MangaReader(props: { active: boolean; seriesId: number; chapterI
           hasNext={!!adj.next}
           onClose={() => setMenu(false)}
           onBack={() => { saver.flush(); nav.back() }}
+          onDetails={() => { saver.flush(); openDetail(nav, { name: 'series', id: props.seriesId }) }}
           onSeek={(p) => {
             setPage(p)
             if (isPaged(mode)) setSlotIdx(slotOfPage(slots, p))
@@ -678,6 +680,7 @@ function ReaderMenu(props: {
   bookmarked: boolean
   onClose: () => void
   onBack: () => void
+  onDetails: () => void
   onSeek: (p: number) => void
   onBookmark: () => void
   onChapters: () => void
@@ -692,10 +695,10 @@ function ReaderMenu(props: {
     <div class="reader-menu" onClick={props.onClose}>
       <div class="reader-top glass-bar glass-bar-top" onClick={(e) => e.stopPropagation()}>
         <Button class="btn-icon btn-ghost" icon="chevron-left" label="Back" onClick={props.onBack} />
-        <div class="reader-titles">
+        <button type="button" class="reader-titles reader-titles-btn" data-f="" tabIndex={-1} title="Series details" onClick={props.onDetails}>
           <div class="reader-title">{props.title}</div>
           <div class="reader-sub">{props.chapter ? chapterLabel(props.chapter) : ''}</div>
-        </div>
+        </button>
         <Button class="btn-icon btn-ghost" icon="chapters" label="Chapters" onClick={props.onChapters} />
         <Button class={'btn-icon btn-ghost' + (props.bookmarked ? ' is-on' : '')} icon={props.bookmarked ? 'bookmark-filled' : 'bookmark'}
           label={props.bookmarked ? 'Remove bookmark' : 'Bookmark chapter'} onClick={props.onBookmark} />

@@ -19,7 +19,7 @@ export function OfflineSection() {
   const entries = offlineIndex.list()
   const open = (e: OfflineEntry) => {
     if (e.kind === 'chapter' && e.seriesId != null && e.chapter) nav.push({ name: 'reader', seriesId: e.seriesId, chapterId: e.chapter.id })
-    else if (e.kind === 'book' && e.book) nav.push({ name: 'book', id: e.book.id })
+    else if (e.kind === 'book' && e.book) nav.push({ name: 'bookDetail', id: e.book.id })
   }
   return (
     <div>

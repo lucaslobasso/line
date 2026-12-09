@@ -85,7 +85,7 @@ export function HomeScreen(props: { active: boolean }) {
                 sub={e.series.unreadCount ? e.series.unreadCount + ' unread' : 'Caught up'}
                 onOpen={() => nav.push({ name: 'series', id: e.series.id })} />
             ) : (
-              <BookCard key={'b' + e.book.id} book={e.book} onSelect={() => nav.push({ name: 'book', id: e.book.id })} />
+              <BookCard key={'b' + e.book.id} book={e.book} onSelect={() => nav.push({ name: 'bookDetail', id: e.book.id })} />
             ))}
           </Shelf>
         ) : null}

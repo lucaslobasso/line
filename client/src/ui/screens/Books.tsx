@@ -89,7 +89,7 @@ export function BooksScreen(props: { active?: boolean }) {
                 : <Message icon="book" title="No books yet" text="Upload PDF, EPUB, CBZ or CBR files, or put them in the server's books folder." />
             : (
               <CoverGrid>
-                {list.map((b) => <BookCard key={b.id + (b.hasCover ? ':c' : '')} book={b} onSelect={() => nav.push({ name: 'book', id: b.id })} onMenu={() => setMenu(b)} />)}
+                {list.map((b) => <BookCard key={b.id + (b.hasCover ? ':c' : '')} book={b} onSelect={() => nav.push({ name: 'bookDetail', id: b.id })} onMenu={() => setMenu(b)} />)}
               </CoverGrid>
             )}
         </Loader>
@@ -108,7 +108,8 @@ function BookSheet(props: { book: Book; onClose: () => void }) {
   return (
     <Sheet title={b.title} onClose={props.onClose}>
       <div class="list list-menu">
-        <Row first icon="book-open" label="Open" onClick={() => { props.onClose(); nav.push({ name: 'book', id: b.id }) }} />
+        <Row first icon="book-open" label="Read" onClick={() => { props.onClose(); nav.push({ name: 'book', id: b.id }) }} />
+        <Row icon="info" label="Details" onClick={() => { props.onClose(); nav.push({ name: 'bookDetail', id: b.id }) }} />
 
         {!offlineSupported() ? <p class="hint">Offline storage needs a secure page (https or localhost).</p> : stored
           ? <Row icon="trash" danger label="Remove offline copy" onClick={() => { props.onClose(); removeOffline(key).then(undefined, (e) => toast(errorText(e))) }} />

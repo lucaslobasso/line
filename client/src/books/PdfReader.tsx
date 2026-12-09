@@ -11,6 +11,7 @@ import { NO_ZOOM, ProgressSaver, isZoomed, keyStep } from '../reader/paging'
 import type { View } from '../reader/paging'
 import { loadPdfFit, savePdfFit } from '../store'
 import { useApp, useKeys } from '../ui/app'
+import { openDetail } from '../ui/nav-target'
 import { Button, Spinner, errorText } from '../ui/components'
 import { focusFirst } from '../ui/focus'
 import { FullscreenChip, useReaderFullscreen } from '../reader/use-fullscreen'
@@ -232,6 +233,7 @@ export default function PdfReader(props: { active: boolean; book: Book }) {
           onSeek={goPage}
           onClose={() => setMenu(false)}
           onBack={() => { saver.flush(); nav.back() }}
+          onDetails={() => { saver.flush(); openDetail(nav, { name: 'bookDetail', id: book.id }) }}
           actions={<Button class="btn-sm btn-ghost" icon="layout" first onClick={setFitMode}>{fitWidth ? 'Fit width' : 'Fit page'}</Button>}
         />
       ) : null}
