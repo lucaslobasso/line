@@ -70,7 +70,8 @@ Small JSON values shared by every device (global, not per profile). Used for wha
     (the TV fetcher sends no profile), subtitle `N% read`, `action_data` `{"a":"book","id":"<bookId>"}`.
 - `GET /tv/preview/img/m/{mangaId}.jpg`, `GET /tv/preview/img/b/{bookId}.jpg` → 240x360 JPEG ≤ 360 KB (Samsung's `2by3` limits):
   the Suwayomi thumbnail / book cover centre-cropped to 2:3 and scaled (`PreviewImage.cs`, StbImageSharp + StbImageWriteSharp,
-  pure managed, AOT-safe). WebP or undecodable covers get a plain placeholder poster. Cached in memory 6 h; `max-age=3600`.
+  pure managed, AOT-safe). WebP covers (what Suwayomi serves) are first converted to PNG with `dwebp` (`libwebp-tools` in the image,
+  `WebpConverter.cs`, 10 s limit, binary overridable with `LINE_DWEBP`); undecodable covers, or no dwebp, get a plain placeholder poster. Cached in memory 6 h; `max-age=3600`.
 
 ## Manga (via Suwayomi GraphQL, client-side adapter `client/src/api/suwayomi.ts`)
 No Line endpoints: the client calls `/suwayomi/api/graphql` directly through the proxy.
