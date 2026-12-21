@@ -145,6 +145,42 @@ public class PreviewTests
         Assert.Equal(0xD8, poster[1]);
     }
 
+    // A 1x1 lossy WebP.
+    private static readonly byte[] TinyWebp = Convert.FromBase64String("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA");
+
+    [Fact]
+    public void Webp_is_detected_by_its_riff_magic()
+    {
+        Assert.True(WebpConverter.IsWebp(TinyWebp));
+        Assert.True(WebpConverter.IsWebp(Encoding.ASCII.GetBytes("RIFF\0\0\0\0WEBPVP8 ")));
+        Assert.False(WebpConverter.IsWebp(Encoding.ASCII.GetBytes("RIFF\0\0\0\0WAVEfmt ")));
+        Assert.False(WebpConverter.IsWebp(Fixtures.Png));
+        Assert.False(WebpConverter.IsWebp([]));
+    }
+
+    [Fact]
+    public void A_missing_dwebp_gives_null_not_an_exception()
+    {
+        WebpConverter.BinaryOverride = "line-no-such-dwebp";
+        try
+        {
+            Assert.Null(WebpConverter.ToPng(TinyWebp));
+            Assert.Null(PreviewImage.Poster(TinyWebp));
+        }
+        finally { WebpConverter.BinaryOverride = null; }
+    }
+
+    [Fact]
+    public void Webp_covers_are_converted_when_dwebp_is_installed()
+    {
+        var onPath = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
+            .Any(d => d.Length > 0 && (File.Exists(Path.Combine(d, "dwebp")) || File.Exists(Path.Combine(d, "dwebp.exe"))));
+        if (!onPath && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LINE_DWEBP"))) return; // skipped: no dwebp here (CI image has libwebp-tools)
+        var poster = PreviewImage.Poster(TinyWebp);
+        Assert.NotNull(poster);
+        Assert.Equal((240, 360), SizeOf(poster));
+    }
+
     [Fact]
     public void Poster_also_reads_png_and_refuses_the_rest()
     {

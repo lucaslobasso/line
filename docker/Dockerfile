@@ -32,7 +32,9 @@ RUN case "$TARGETARCH" in \
 
 # 3. Runtime
 FROM mcr.microsoft.com/dotnet/runtime-deps:11.0-alpine
-RUN addgroup -S line && adduser -S -G line -H -s /sbin/nologin line \
+# dwebp converts Suwayomi's WebP covers for the Smart Hub Preview posters (WebpConverter.cs).
+RUN apk add --no-cache libwebp-tools \
+ && addgroup -S line && adduser -S -G line -H -s /sbin/nologin line \
  && mkdir /data /books /transit && chown line:line /data /books /transit
 WORKDIR /app
 # The binary plus the native SQLite library (libe_sqlite3.so) published next to it.

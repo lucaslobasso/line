@@ -87,7 +87,8 @@ The window has no native title bar (transit-ui 0.3.3, docs/integration.md sectio
 - Sync: `node ../transit-ui/sync.mjs line`; `npm run transit:verify` checks drift.
 - Smart Hub Preview (transit-ui 0.6.0, section 14): `server/Line.Server/Preview.cs` (`MapTransitPreview` at `/tv/preview.json`, the
   Continue reading rule in `ContinueReading`, tested in `PreviewTests.cs`), posters by `PreviewImage.cs` (StbImageSharp/StbImageWriteSharp:
-  ImageSharp 3.2+ needs a build-time license key, 3.1 has advisories). Client: `ui/deep-link.ts` (`listenDeepLinks` in `Main`, `nav.open`).
+  ImageSharp 3.2+ needs a build-time license key, 3.1 has advisories). Suwayomi covers are WebP, which stb cannot read:
+  `WebpConverter.cs` shells out to `dwebp` (`libwebp-tools` in the runtime image, `LINE_DWEBP` overrides the path) and the PNG goes through the same pipeline; no dwebp = placeholder. Client: `ui/deep-link.ts` (`listenDeepLinks` in `Main`, `nav.open`).
   Contract in `docs/api.md`. `.wgt` with `TRANSIT_PREVIEW_URL=http://<lan-ip>:7337/tv/preview.json` (+ device key).
 
 ## PIN gate (transit-ui 0.5.0, docs/integration.md section 12 there)

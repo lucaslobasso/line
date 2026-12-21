@@ -9,7 +9,7 @@ namespace Line.Server;
 /// 240x360, encoded as a JPEG of at most 360 KB (Samsung's limits for image_ratio "2by3"). Pure managed code
 /// (StbImageSharp / StbImageWriteSharp, ports of stb_image), so it is Native AOT and trimming safe; ImageSharp 3.2+
 /// needs a license key at build time and older 3.x has open advisories, SkiaSharp needs native libraries.
-/// WebP (and anything else stb cannot decode) gets <see cref="Placeholder"/>.
+/// WebP is first converted to PNG with the external dwebp tool (<see cref="WebpConverter"/>). Anything undecodable gets <see cref="Placeholder"/>.
 /// </summary>
 public static class PreviewImage
 {
@@ -28,6 +28,7 @@ public static class PreviewImage
     public static byte[]? Poster(byte[] source)
     {
         if (source.Length == 0 || source.Length > MaxSourceBytes) return null;
+        if (WebpConverter.IsWebp(source) && WebpConverter.ToPng(source) is { } png) source = png;
         try
         {
             using (var ms = new MemoryStream(source, writable: false))
