@@ -2,7 +2,7 @@ namespace Line.Server;
 
 public sealed record LineOptions(int Port, string DataDir, string[] BooksDirs, string SuwayomiUrl, string WebDir)
 {
-    public const string Version = "0.1.0";
+    public const string Version = "0.2.0";
 
     public string? SuwayomiUser { get; init; }
     public string? SuwayomiPass { get; init; }

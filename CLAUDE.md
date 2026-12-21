@@ -85,6 +85,10 @@ The window has no native title bar (transit-ui 0.3.3, docs/integration.md sectio
 - Server: `RemoteLog.cs` (`POST /api/log`, stdout `tvlog ...`, no auth, rate limit per remote IP, no read-back), `/tv` is no-cache + CORS `*` and
   excluded from the SPA fallback. Debug on the TV: `docker logs line | grep tvlog`.
 - Sync: `node ../transit-ui/sync.mjs line`; `npm run transit:verify` checks drift.
+- Smart Hub Preview (transit-ui 0.6.0, section 14): `server/Line.Server/Preview.cs` (`MapTransitPreview` at `/tv/preview.json`, the
+  Continue reading rule in `ContinueReading`, tested in `PreviewTests.cs`), posters by `PreviewImage.cs` (StbImageSharp/StbImageWriteSharp:
+  ImageSharp 3.2+ needs a build-time license key, 3.1 has advisories). Client: `ui/deep-link.ts` (`listenDeepLinks` in `Main`, `nav.open`).
+  Contract in `docs/api.md`. `.wgt` with `TRANSIT_PREVIEW_URL=http://<lan-ip>:7337/tv/preview.json` (+ device key).
 
 ## PIN gate (transit-ui 0.5.0, docs/integration.md section 12 there)
 - Server: `server/Line.Server/Transit/TransitAuth.cs` is vendored (never edit; `docker/Dockerfile` copies it into the web stage for `transit:verify`). `Program.cs`: `RunCli`,
