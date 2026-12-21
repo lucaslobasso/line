@@ -153,6 +153,18 @@ Line is not in the Samsung store. You sideload it once; after that it updates it
 
 The whole interface works with the remote (arrows, Enter, Back). The TV build has no PDF reader (pdf.js needs a newer engine than Tizen 5.0); EPUB and comics work. To sign with your own Tizen Studio certificate instead (`npm run package:tizen`), see [`client/shells/tizen/README.md`](client/shells/tizen/README.md).
 
+#### Smart Hub Preview (tiles on the TV home bar)
+
+With the Line app focused on the TV's home bar, Smart Hub can show **Continue reading** tiles (like "continue watching"): the chapter you stopped in, the next chapter of a series you are reading, or a new chapter of a series you had caught up on ("New chapter"), plus **Books in progress**. A tile opens that chapter or book directly; Back goes to the series (or book) page and then Home. Series you removed or cleared from History are left out.
+
+Build the `.wgt` with the address the TV can reach (your PC or NAS on the LAN, not `localhost`):
+
+```bash
+TRANSIT_DEVICE_KEY=<key> TRANSIT_PREVIEW_URL=http://<pc-ip>:7337/tv/preview.json npm run wgt
+```
+
+and reinstall it once (this loader is shell 3). The TV fetches the tiles about every 10 minutes; with the PIN gate on, the device key goes in the URL as `?k=` (LAN only). Without `TRANSIT_PREVIEW_URL` nothing changes. Samsung documents the feature for 2016-2021 TVs; whether a sideloaded app gets the tiles depends on the TV.
+
 ### 3. Windows app
 
 A small WebView2 window that shows the Line server. It never starts a server: Docker (or the NAS) runs it.
@@ -298,7 +310,7 @@ docs/                   API contract
 
 ## Status and limits
 
-- **Early version (v0.1.0).** Unit tests cover the logic; a headless Chromium run covers the PDF, EPUB and comic readers against the Docker image.
+- **Early version (v0.2.0).** Unit tests cover the logic; a headless Chromium run covers the PDF, EPUB and comic readers against the Docker image.
 - **TV app limits.** The TV runs Chromium 63, so the TV app has no PDF reader (pdf.js needs a newer engine). PDFs open on the tablet, PC and browser.
 - **Offline needs https or localhost**, and the cache is the browser's: it can be cleared by the browser. Manga browsing, search and the library need the server; only downloaded chapters and books are available offline.
 - **EPUB** is paginated with a single column; fixed-layout EPUBs are shown as reflowable.

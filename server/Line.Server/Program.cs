@@ -44,6 +44,7 @@ builder.Services.AddSingleton(new Store(opts.DataDir));
 builder.Services.AddSingleton<Library>();
 builder.Services.AddSingleton(_ => new RemoteLog());
 builder.Services.AddSingleton(sp => new Suwayomi(opts, Suwayomi.DefaultHandler()));
+builder.Services.AddSingleton<LinePreview>();
 
 var app = builder.Build();
 var webFound = Directory.Exists(opts.WebDir);
@@ -311,6 +312,27 @@ api.MapGet("/img", IResult (HttpContext http, string? u, int? w) =>
     if (string.IsNullOrWhiteSpace(u) || u.Contains("..") || u.Contains('\\') || u.Contains("://") || u.StartsWith("//"))
         return Err(400, "u must be a Suwayomi-relative path");
     return new DelegateResult(h => suwayomi.Image(h, u));
+});
+
+// ---- Samsung Smart Hub Preview (transit-ui section 14; Preview.cs) ----
+// /tv/preview.json and /tv/preview/... are gated (device key as ?k=) although /tv is open. Never an error for the TV:
+// Suwayomi down = no manga tiles.
+var preview = app.Services.GetRequiredService<LinePreview>();
+app.MapTransitPreview(preview.Build);
+app.MapGet("/tv/preview/img/m/{file}", async Task<IResult> (HttpContext http, string file) =>
+{
+    if (!file.EndsWith(".jpg", StringComparison.Ordinal) || !int.TryParse(file[..^4], System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out var id))
+        return Err(404, "not found");
+    var jpg = await preview.MangaImage(id, http.RequestAborted);
+    http.Response.Headers.CacheControl = "public, max-age=3600";
+    return Results.Bytes(jpg, "image/jpeg");
+});
+app.MapGet("/tv/preview/img/b/{file}", IResult (HttpContext http, string file) =>
+{
+    if (!file.EndsWith(".jpg", StringComparison.Ordinal) || preview.BookImage(file[..^4]) is not { } jpg) return Err(404, "not found");
+    http.Response.Headers.CacheControl = "public, max-age=3600";
+    return Results.Bytes(jpg, "image/jpeg");
 });
 
 // ---- backup import ----

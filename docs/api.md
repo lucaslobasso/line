@@ -57,6 +57,21 @@ Small JSON values shared by every device (global, not per profile). Used for wha
     message "installing extensions". Errors never fail the restore: they are logged and reported in `extensions.failed` / `extensions.error`.
     `extensions` is only present on `success`.
 
+## Samsung Smart Hub Preview (`server/Line.Server/Preview.cs`, transit-ui integration.md section 14)
+- `GET /tv/preview.json` → Samsung's preview JSON (`TransitPreview`, `no-store`, expires in 12 h). Gated like `/api` although `/tv`
+  is open; the TV sends the device key as `?k=`. Never an error: Suwayomi down or slow (8 s) = no manga section.
+  - **Continue reading** (at most 20, newest read first): from Suwayomi History (chapters with `lastReadAt`, one per series, minus
+    what `history.hidden` hides). Per series: its newest entry unfinished (`!isRead`, `lastPageRead > 0`) → that chapter; else the
+    first unread chapter right after the furthest read one (one `chapters(condition:{mangaId})` query per series, 4 at a time),
+    subtitle `New chapter · Ch. N` when it was fetched after the series was last read. Nothing to continue = no tile.
+    Tile: title = manga title, subtitle `Ch. N · <name>` (name left out when it only repeats the number), ratio `2by3`,
+    `action_data` `{"a":"read","id":"<chapterId>","series":"<mangaId>"}`, not playable.
+  - **Books in progress** (only while books are on, at most 10): the `default` profile's started, unfinished books
+    (the TV fetcher sends no profile), subtitle `N% read`, `action_data` `{"a":"book","id":"<bookId>"}`.
+- `GET /tv/preview/img/m/{mangaId}.jpg`, `GET /tv/preview/img/b/{bookId}.jpg` → 240x360 JPEG ≤ 360 KB (Samsung's `2by3` limits):
+  the Suwayomi thumbnail / book cover centre-cropped to 2:3 and scaled (`PreviewImage.cs`, StbImageSharp + StbImageWriteSharp,
+  pure managed, AOT-safe). WebP or undecodable covers get a plain placeholder poster. Cached in memory 6 h; `max-age=3600`.
+
 ## Manga (via Suwayomi GraphQL, client-side adapter `client/src/api/suwayomi.ts`)
 No Line endpoints: the client calls `/suwayomi/api/graphql` directly through the proxy.
 

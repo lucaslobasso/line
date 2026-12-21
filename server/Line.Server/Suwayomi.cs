@@ -153,6 +153,36 @@ public sealed class Suwayomi
         return new StringContent(Encoding.UTF8.GetString(ms.ToArray()), Encoding.UTF8, "application/json");
     }
 
+    /// <summary>A GraphQL query (Smart Hub Preview). Throws SuwayomiException when Suwayomi is down or answers errors.</summary>
+    public Task<JsonDocument> Query(string query, Action<Utf8JsonWriter>? variables, CancellationToken ct) =>
+        GraphQl(Json(query, variables), ct);
+
+    /// <summary>A Suwayomi-relative path's bytes (a cover), or null when it is missing, too large or Suwayomi is down.</summary>
+    public async Task<byte[]?> Bytes(string path, int maxBytes, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, Url(path));
+        AddAuth(req);
+        try
+        {
+            using var res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!res.IsSuccessStatusCode || res.Content.Headers.ContentLength > maxBytes) return null;
+            await using var body = await res.Content.ReadAsStreamAsync(ct);
+            using var ms = new MemoryStream();
+            var buf = new byte[64 * 1024];
+            int n;
+            while ((n = await body.ReadAsync(buf, ct)) > 0)
+            {
+                if (ms.Length + n > maxBytes) return null;
+                ms.Write(buf, 0, n);
+            }
+            return ms.ToArray();
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
     public async Task<SuwayomiHealth> Health(CancellationToken ct)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);

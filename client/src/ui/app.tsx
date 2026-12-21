@@ -43,6 +43,8 @@ import { AuthGate } from './transit/src/auth/gate'
 import { deviceKey } from './transit/src/shell/shell'
 import { startMediaToken } from '../api/gate'
 import { markReady } from './transit/src/shell/shell'
+import { listenDeepLinks } from './deep-link'
+import type { DeepLinkTarget } from './deep-link'
 import { WindowControls } from './transit/src/WindowControls'
 import * as fullscreen from '../fullscreen'
 import { Nav as ShellNav } from './transit/src/Nav'
@@ -372,7 +374,7 @@ function Main(props: {
   const nextKey = useRef(2)
   const useHistory = !isTizen
 
-  const nav = useMemo<Nav & { pop(): void }>(() => {
+  const nav = useMemo<Nav & { pop(): void; open(t: DeepLinkTarget): void }>(() => {
     const apply = (next: Entry[]) => {
       stackRef.current = next
       setStack(next)
@@ -382,8 +384,14 @@ function Main(props: {
       const s = stackRef.current
       if (s.length > 1) apply(s.slice(0, -1))
     }
-    const n: Nav & { pop(): void } = {
+    const n: Nav & { pop(): void; open(t: DeepLinkTarget): void } = {
       pop,
+      // A Smart Hub Preview tile (deep-link.ts): the given tab with those pages on top, whatever was open.
+      // The root keeps its key (TabsRoot stays mounted). TV only, where there is no browser history.
+      open(t) {
+        const s = stackRef.current
+        apply([{ key: s[0].key, route: { name: 'tabs', tab: t.tab } } as Entry].concat(t.routes.map(entry)))
+      },
       push(route) {
         apply(stackRef.current.concat([entry(route)]))
         if (useHistory) history.pushState({ companion: true }, '')
@@ -427,6 +435,9 @@ function Main(props: {
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
+  // Smart Hub Preview tile clicks (TV): a pending one from a cold launch arrives now (Main mounts only
+  // after the PIN gate, the media token and the server probe), later ones while the app runs.
+  useEffect(() => listenDeepLinks((t) => nav.open(t)), [])
   // The page opened on top at start (legacy ?tab=updates) gets its history entry, so Back returns to Manga.
   useEffect(() => { if (useHistory && start.open) history.pushState({ companion: true }, '') }, [])
 
