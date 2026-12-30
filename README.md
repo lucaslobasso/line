@@ -195,6 +195,8 @@ Add the first user from Settings > Profile (possible while there is no user), or
 printf '1234\n' | docker exec -i line /app/line-server --transit-set-pin alex
 ```
 
+Five wrong PINs lock that name and address for a minute. Sign-ins are also limited for the whole server (10 at once, then one per second; more get HTTP 429), so a flood of them cannot slow Line down for people who are already signed in.
+
 The same program also takes `--transit-delete-user <name>` and `--transit-list-users`. The installed TV app and the Windows app skip the PIN with a device key (`TRANSIT_DEVICE_KEY`, see above). Line profiles stay as they were: they only split book progress.
 
 ## Configuration
